@@ -147,10 +147,3 @@ Read [`references/writes.md`](references/writes.md) before any write. The rules 
   work finishes later; do not report the label as populated.
 - **Read back after a partial or unknown result.** Report done, rejected and unverified
   separately, keep the returned reason and request id, and answer in the user's language.
-
-## Not verified against a live server
-
-This skill was written from the server source on `pre`; the label tools are not on the released
-server yet and none of the behaviour below was exercised against a live tenant. Every limit and
-message quoted here comes from the code. Where the code and the tool description disagree, this
-skill follows the code and says so.
