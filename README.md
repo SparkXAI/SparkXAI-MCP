@@ -2,7 +2,7 @@
 
 把 SparkX AI 的广告能力接进你自己的 AI Agent（WorkBuddy、Claude、ChatGPT 等），数据从此融入你的工作流——大白话查数据、做分析、算真账，还能和你自己的成本、利润、目标放在一起算。完成授权后，无需反复登录平台、导出表格或在系统之间来回切换。
 
-当前版本 v1.4.1 支持数据查询、AI 托管组管理、SP/SB/SD Campaign 与广告组创建、广告组合创建，以及 Amazon Sponsored Ads 广告实体编辑。可创建包含广告组、推广商品、投放与广告位设置的 SP、SB 或 SD Campaign，也可在已有任意类型的 Campaign 下新建广告组，并可创建广告组合；可修改 Campaign 预算、状态和 SP 竞价策略，调整广告组合归属、组合预算与起止日期、广告组状态，并管理关键词与 Target 的状态和竞价，以及推广商品和否定投放。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
+当前版本 v1.4.2 支持数据查询、AI 托管组管理、SP/SB/SD Campaign 与广告组创建、广告组合创建、词库与标签管理，以及 Amazon Sponsored Ads 广告实体编辑。可创建包含广告组、推广商品、投放与广告位设置的 SP、SB 或 SD Campaign，也可在已有任意类型的 Campaign 下新建广告组，并可创建广告组合；可修改 Campaign 预算、状态和 SP 竞价策略，调整广告组合归属、组合预算与起止日期、广告组状态，并管理关键词与 Target 的状态和竞价，以及推广商品和否定投放。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
 
 ---
 
@@ -82,7 +82,7 @@ SparkX AI MCP 支持 OAuth 和 MCP Token 两种授权方式。
 3. 读取 `skills/manifest.json`，将已安装 Skill 的本地 `SKILL.md` frontmatter 中的 `metadata.version` 与 manifest 中同名 Skill 的版本比较。本地版本较低时列出并提醒用户更新；版本相同、未安装或无法读取时不要误报。
    安装或更新 Skill 时，递归复制并核对整个目录及其所有子文件。仅有版本匹配的 SKILL.md，不代表安装完整。
 4. 直接安装 8 个必装 Skills：3 个查询 Skills，以及 `sparkx-create-ai-group`、`sparkx-edit-ai-group`、`sparkx-delete-ai-group`、`sparkx-edit-ads`、`sparkx-create-campaign`，无需再次询问用户。
-5. 介绍 6 个可选 Skills（广告周报、广告月报、广告结构分析、商品诊断、搜索词诊断、大促调整复位），仅安装用户确认需要的项目。
+5. 介绍 15 个可选 Skills——3 个专项工具 Skill（词库、SA 标签、市场数据，各自有独立权限）和 12 个分析与运营场景 Skill——仅安装用户确认需要的项目。
 
 根据当前客户端的实际配置方式写入正确文件。不同客户端可能使用 `mcp.json`、`.mcp.json`、`mcp_config.json`、`config.toml` 或 `config.yaml`，不要混淆。
 
@@ -96,7 +96,7 @@ SparkX AI MCP 支持 OAuth 和 MCP Token 两种授权方式。
 
 ## Skills
 
-MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得好不好"。官方 Skills 分两类：
+MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得好不好"。官方 Skills 分两类——必装，以及可选（专项工具 Skill 加分析场景 Skill）：
 
 **必装（8 个）**——基础查询、托管组管理、SP Campaign 创建和广告实体编辑能力：
 
@@ -110,10 +110,16 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 | [sparkx-delete-ai-group](skills/sparkx-delete-ai-group/) | `delete_ai_managed_group` | 删除托管组，并释放或迁移其中的 Campaign |
 | [sparkx-edit-ads](skills/sparkx-edit-ads/) | `batch_update_ads` | 编辑线上 Campaign 设置、关键词和 Target 竞价/状态、推广商品及否定投放；受保护操作需要明确的两阶段确认 |
 | [sparkx-create-campaign](skills/sparkx-create-campaign/) | `create_sp_sb_campaign` / `create_sd_campaign` / `create_sp_ad_group` / `create_sb_ad_group` / `create_sd_ad_group` / `create_portfolio` | 创建 SP、SB 或 SD Campaign，包括广告组、推广商品、自动/关键词/商品投放、否定投放、广告位和可选 AMC 受众设置；向已有任意类型 Campaign 新增广告组；创建广告组合 |
-| [sparkx-query-market-data](skills/sparkx-query-market-data/) | `get_market_search_perf` / `get_peer_benchmark` | 查询账户之外的市场与同行数据：SQP / ABA 搜索词需求、我方份额、ABA Top3，以及品牌同行基准（P25 / P50 / P75）。需要 `sqp:read` 和 `benchmark:read` 两项权限 |
-| [sparkx-manage-keyword-list](skills/sparkx-manage-keyword-list/) | `get_keyword_list` / `create_keyword_list` / `update_keyword_list` / `delete_keyword_list` | 词库的增删改查，Campaign、广告组和托管组按 id 引用 |
 
-**可选（6 个）**——进阶分析与运营场景，装完必装 Skills 后按需添加：
+**可选工具 Skills（3 个）**——额外的 MCP 工具，各自有独立权限，按账号已开通的加装：
+
+| Skill | 对应 MCP Tool | 用途 |
+|-------|--------------|------|
+| [sparkx-manage-keyword-list](skills/sparkx-manage-keyword-list/) | `get_keyword_list` / `create_keyword_list` / `update_keyword_list` / `delete_keyword_list` | 词库的增删改查，Campaign、广告组和托管组按 id 引用 |
+| [sparkx-manage-sa-labels](skills/sparkx-manage-sa-labels/) | `query_labels` / `query_label_resources` / `save_labels` / `delete_labels` / `manage_label_resources` | 管理活动 / 关键词 / ASIN 的标签：搜索与查看，创建手动 / 规则 / 自动标签，编辑、移动、删除，以及挂载或解除关联。需要 `amazon_sa_label:write` 权限 |
+| [sparkx-query-market-data](skills/sparkx-query-market-data/) | `get_market_search_perf` / `get_peer_benchmark` | 查询账户之外的市场与同行数据：SQP / ABA 搜索词需求、我方份额、ABA Top3，以及品牌同行基准（P25 / P50 / P75）。需要 `sqp:read` 和 `benchmark:read` 两项权限 |
+
+**可选（12 个）**——进阶分析与运营场景，装完必装 Skills 后按需添加：
 
 | Skill | 用途 |
 |-------|------|
@@ -128,6 +134,7 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 | [sparkx-promo-prep](skills/sparkx-promo-prep/) | 大促前准备：检查库存、预算与投放阻塞，按大促预算制定方案，为不同角色的托管组设置匹配排期，并在确认后调整预算、竞价和广告位 |
 | [sparkx-promo-monitor](skills/sparkx-promo-monitor/) | 大促中盯盘：对比小时投放节奏，识别预算、效率和库存风险，给出小步调整建议并在确认后执行 |
 | [sparkx-promo-reset](skills/sparkx-promo-reset/) | 大促调整复位：找回大促期间的人为修改与大促前配置，可全部复位或按大促后表现分阶段回落，并在执行前预览、执行后回读 |
+| [sparkx-ai-managed-audit](skills/sparkx-ai-managed-audit/) | AI 托管组诊断：按可配置的成功标准给托管活动确定性评级，挑出差级活动，按托管组给出拆组 / 目标 / 人格 / 行动空间的调整建议 |
 
 **安装方式**（任选其一）：
 
@@ -177,7 +184,7 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 1. 切换到 **Code** 标签页。
 2. 点击输入框旁的 **+ → Plugins → Add plugin**，打开 Plugin browser。
 3. 在 **Marketplaces** 中选择从 repository 添加，输入 `SparkXAI/SparkXAI-MCP`。
-4. 找到并安装 **SparkX AI MCP**。Plugin 会同时安装 MCP server 和全部 21 个 Skills。
+4. 找到并安装 **SparkX AI MCP**。Plugin 会同时安装 MCP server 和全部 23 个 Skills。
 
 > Claude Code Desktop 不支持 `/plugin` 命令；`/plugin` 仅用于 Claude Code CLI。桌面端请使用上述 Plugin browser。
 
@@ -187,7 +194,7 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 2. 点击右上角的 **Add → Add a marketplace**。
 3. 输入 `SparkXAI/SparkXAI-MCP` 并添加 marketplace。
 4. 在 **Plugins** 中找到新添加的 marketplace，然后安装 **SparkX AI MCP**。
-5. 新建一个 Codex 任务，MCP server 和全部 21 个 Skills 将在新任务中可用。
+5. 新建一个 Codex 任务，MCP server 和全部 23 个 Skills 将在新任务中可用。
 
 > ChatGPT 桌面端 Codex 不支持 `/plugin` 或 `/plugins` 命令；`/plugins` 仅用于 Codex CLI。桌面端必须通过左侧边栏的 Plugins 操作。
 
@@ -211,7 +218,7 @@ codex
 
 进入 Codex CLI 后输入 `/plugins`，从 `sparkx-ai` marketplace 中选择并安装 **SparkX AI MCP**，然后启动新会话。
 
-Plugin 会同时安装 MCP server 和全部 21 个 Skills。当前 Plugin 配置使用 `SPARKX_AI_TOKEN`；如需使用 OAuth，请按[安装说明中的 OAuth 配置](docs/installation.md#oauth)连接。
+Plugin 会同时安装 MCP server 和全部 23 个 Skills。当前 Plugin 配置使用 `SPARKX_AI_TOKEN`；如需使用 OAuth，请按[安装说明中的 OAuth 配置](docs/installation.md#oauth)连接。
 
 ### 通用 MCP 客户端
 

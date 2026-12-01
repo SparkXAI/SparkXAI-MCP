@@ -101,7 +101,7 @@ customer confirming the full list. Then for each matched row:
 | The log has no promo change for it | Still restorable from the file - the change may predate the window or not be logged; say so in the reason |
 | File value **below** current (the usual case: raised for the promo) | Restore candidate - Step 3 paces it |
 | File value **above** current (it was lowered) | You decide - restoring raises spend; needs its own yes, with the "is it binding" note when it is a budget |
-| Field with no write route (SB ad group default bid, the Amazon Business placement, anything the write skills do not cover) | Listed with the file value for the customer to change in the platform |
+| Field with no write route (SB ad group default bid, anything the write skills do not cover) | Listed with the file value for the customer to change in the platform |
 | On / off state in the file | You decide - re-enable / pause only the items the customer names |
 
 **Changes in the log that are not in the file** (human promo changes the restore list would

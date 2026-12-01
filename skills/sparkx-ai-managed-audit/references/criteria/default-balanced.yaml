@@ -1,0 +1,172 @@
+# 通用均衡版 / Balanced (generic default)
+#
+# The generic starting standard, for a customer who has not written one of their own. It began as
+# a port of a real customer's standard (kept de-identified at samples/source-standard-v1.yaml) and diverges
+# from it in exactly one place, documented below.
+#
+# ── The one divergence: the growth line has a score-4 band ──────────────────────────────────
+# The source standard's growth line ran 5 -> 3 with no 4, because its three judgements
+# (sales grew / target attained / ACOS fell) are booleans and three booleans only produce four
+# natural tiers. Mapping those four tiers onto 5/3/2/1 left 优秀 unreachable for any growth or
+# promotion objective, which makes the two objective lines' grade distributions non-comparable
+# and quietly breaks any "评级>=4" KPI.
+#
+# This file fills the gap by splitting the old 良好 tier on a continuous quantity -- the size of
+# the sales increase -- rather than inventing a new condition:
+#
+#     5 卓越  sales grew AND target attained AND ACOS fell        (unchanged)
+#     4 优秀  sales grew AND (target attained OR ACOS fell) AND units growth >= 20%   [NEW]
+#     3 良好  sales grew AND (target attained OR ACOS fell)       (unchanged)
+#     2 一般  sales grew OR ACOS fell                             (unchanged)
+#     1 差    otherwise                                           (unchanged)
+#
+# Why this shape: the bottom band is untouched, so 差 stays reachable and the "pull out the poor
+# campaigns" workflow is unaffected; the 5 band is untouched, so existing 卓越 verdicts do not
+# move; only part of the old 良好 tier is promoted, which makes a re-grade of historical data
+# cheap to verify. The 20% threshold mirrors the efficiency line's excellent_delta (0.2) so the
+# two lines' 4 bands mean the same thing: "met the bar, and by a material margin".
+#
+# ⚠️ The 20% number needs business sign-off. It is chosen for internal consistency with the
+# efficiency line, not from outcome data. Adjust `units_growth_rate >= 0.2` below if the rules
+# owner wants a different bar, or delete the score-4 rule entirely to fall back to the source
+# behaviour.
+
+name: default-balanced
+label: 通用均衡版
+version: "2"
+source: built-in
+currency: USD
+
+exclusions:
+  require_ai_on: true
+  min_spend: 10
+  min_ai_on_days: 7
+
+conditions:
+  tolerance_pp: 5
+
+lines:
+  efficiency:
+    order_override: true
+    rules:
+      - score: 5
+        grade: 卓越
+        all: [ai_target_met, "order_spend_delta >= 0.2", "orders_growth_rate > 0"]
+      - score: 4
+        grade: 优秀
+        all: [ai_target_met, "order_spend_delta > 0.1", "order_spend_delta < 0.2"]
+      - score: 3
+        grade: 良好
+        all: [ai_target_met, "order_spend_delta > 0"]
+      - score: 2
+        grade: 一般
+        any: [ai_target_met, "order_spend_delta > 0"]
+      - score: 1
+        grade: 差
+        always: true
+
+  growth:
+    order_override: false
+    rules:
+      - score: 5
+        grade: 卓越
+        all: [sales_growth, ai_target_met, acos_down]
+      - score: 4
+        grade: 优秀
+        all: [sales_growth, "units_growth_rate >= 0.2"]
+        any: [ai_target_met, acos_down]
+      - score: 3
+        grade: 良好
+        all: [sales_growth]
+        any: [ai_target_met, acos_down]
+      - score: 2
+        grade: 一般
+        any: [sales_growth, acos_down]
+      - score: 1
+        grade: 差
+        always: true
+
+recommendations:
+  split_min_campaigns: 5
+  split_acos_spread_pp: 15
+  personality_default: 3
+  personality_stretch: 4
+  review_days_normal: [14, 21]
+  review_days_low_volume: [30, 45]
+  review_orders_floor: 5
+
+  # Return per unit of spend -- ad sales / ad spend for the period. It decides disposition:
+  # below `roas_stop` the group loses money outright and the answer is to stop, not to retune;
+  # between the two it keeps a looser target and one review cycle; above `roas_tighten` it stays.
+  # 1.0 is the break-even line on ad-attributed revenue, so `roas_tighten` is not a style choice.
+  #
+  # `roas_stop` 0.5 was back-tested 2026-11-30 and the test was inconclusive, which is not the
+  # same as passing. On a healthy live store (316 groups, median ROAS 7.9) only **2** groups fell
+  # below 0.5 in the earlier window, and both were back above break-even in the later one without
+  # anyone acting. Widening the line to 1.0 caught 5, of which 4 recovered on their own. A sample
+  # of two cannot support or refute the threshold; it does suggest the line may fire late enough
+  # to be rare, and that a 30-day window on a healthy account is mostly noise around it. Re-run
+  # this on an account that actually loses money before trusting the number.
+  roas_stop: 0.5
+  roas_tighten: 1.0
+
+  # An ACOS at or above this is not a viable anchor for a target. Re-anchoring exists to loosen a
+  # target the account can never hit; anchoring on a period that itself lost money would write the
+  # failure into the target. Above this line the group needs contraction, not a looser target.
+  target_anchor_ceiling_pp: 100
+
+  # How many times the actual ACOS a target may sit above it before it stops constraining
+  # anything. Past this the group "attains" its target by default and the grade is inflated,
+  # which is invisible from the grade itself.
+  #
+  # Back-tested 2026-11-30 on one live store, 315 groups, two independent windows
+  # (2026-08-29~09-27 and 2026-10-28~11-26) against the same targets. The effect is real and it
+  # repeats: the 136 groups at or above 1.15 met their target 100% of the time in the first
+  # window and 99% in the second, against 56% / 80% for the rest.
+  #
+  # **The measured onset is 1.00, not 1.15.** Groups between 1.00 and 1.15 (35 of them) were also
+  # 100% 达标 in the first window -- unsurprising, since a target at or above the actual ACOS
+  # cannot be missed, and `tolerance_pp` makes even the 0.90-1.00 band always-met. So 1.15 is
+  # conservative rather than wrong: it misses about 20% of the groups whose target constrains
+  # nothing. Left at 1.15 deliberately -- moving it is the rules owner's call, not a tuning
+  # exercise -- but a report that says "no inflated grades here" is understating the count.
+  #
+  # **That back-test carries a defect of its own, found the same day.** The ratio is computed
+  # against `targetAcos` as it reads *now*, and targets move: the operation log for that store
+  # shows 360 target-ACOS changes across 224 groups in 90 days, **63 of them inside the audited
+  # window, touching 62 of its 344 groups (18%)**. For those groups the ratio compares an actual
+  # ACOS against a target that was not in force while it was earned. The same applies to
+  # `ai_target_met` itself, which is the first term of every band on both lines. Until the log is
+  # joined in, read both as "measured against the current target".
+  target_slack_max: 1.15
+
+  # Clicks a group needs in the period before its own numbers can carry a judgement. Below this
+  # the group is too thin to steer on its own and belongs merged with a like one -- and a group
+  # holding a single campaign can never use 预算重新分配, which redistributes *within* a group.
+  thin_min_clicks: 200
+
+  # Minimum share of a store's spend each side must hold before an AI-vs-manual comparison means
+  # anything. The gate is symmetric: too little AI biases the comparison against AI, too little
+  # manual leaves nothing to compare against. One live store ran 99.6% AI, leaving $348 of manual
+  # spend -- comparing that against $82,018 is the same error pointed the other way.
+  compare_min_share: 0.25
+
+  # Campaign-name fragments that read as exploration (as opposed to precision / brand defence).
+  # Exploration groups are where target harvesting pays for itself; precision groups are not.
+  # `auto` targeting counts as exploration without needing any marker.
+  exploration_markers: ["category", "broad", "competitor", "boost", "research", "generic", "探索", "泛词", "类目", "竞品"]
+
+  # function_markers -- OPTIONAL, and intentionally absent from the built-in templates.
+  # It maps fragments of the customer's own campaign names to targeting functions, which sharpens
+  # split signal S2. Without it S2 falls back to the coarse `auto` vs `manual` split, which needs
+  # no configuration and is never wrong, only less specific.
+  #
+  # Only fill this in from a convention the customer confirmed (elicitation question 6 in
+  # criteria-schema.md), and verify it by showing them which campaign landed in which bucket.
+  # A half-right map silently mis-buckets campaigns and then reports a confident split built on it.
+  #
+  # function_markers:
+  #   品牌防御: ["品牌词", "brand"]
+  #   核心精准: ["精准", "大词", "核心"]
+  #   竞品防御: ["竞品", "定点ASIN"]
+  #   自动探索: ["自动", "宽泛", "捡漏"]

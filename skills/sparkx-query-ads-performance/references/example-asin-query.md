@@ -2,6 +2,8 @@
 
 Use `factEntity: "asin"` to get ASIN-level business metrics (TotalSalesAmount, TACOS, Sessions, etc.) alongside standard ad metrics.
 
+⚠️ **`TACOS` here is an ASIN-grain TACOS: its numerator is SP + SD spend only.** SB has no ASIN to attribute to, so the spend is short a whole ad type while `TotalSalesAmount` still counts every sale. It understates by roughly the brand's SB share and is not comparable with a store-level TACOS or target. Say which grain the figure is, and give the store-level TACOS alongside when the question is about total ad cost. Details and a worked measurement: [`field-reference.md`](field-reference.md).
+
 ```json
 {
   "profileIds": [4404871489220462],

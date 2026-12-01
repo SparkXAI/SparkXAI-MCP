@@ -1,7 +1,7 @@
 # Two-phase confirmation
 
-Thirteen of the 29 routes can defer a write on the first call. Eight always do so; five do so
-only when the payload contains `state: "archived"`. They return a preview plus a
+The routes listed below defer the write on every call or when the payload contains
+`state: "archived"`. They return a preview plus a
 `confirmToken`; the write happens only when you call again with that token.
 
 ## Which routes, and when
@@ -11,6 +11,8 @@ only when the payload contains `state: "archived"`. They return a preview plus a
 - `campaign` + `updateBudget`
 - `campaign` + `updateAudienceBid` (including 0% and changes to an existing binding)
 - `campaign` + `updatePlacementBid` (including 0%)
+- `campaign` + `updateBusinessPlacementBid` (including an explicit 0 to turn off the uplift)
+- `keyword` / `negativeKeyword` + `createFromKeywordList`
 - `keyword` + `updateBid`
 - `target` + `updateBid`
 - `adGroup` + `updateBid` (SP / SD only)
@@ -25,7 +27,7 @@ only when the payload contains `state: "archived"`. They return a preview plus a
 - `negativeTarget` + `updateStatus` (`request.data`)
 - `negativeKeyword` + `updateStatus` (**`request.updates`**)
 
-The other sixteen routes execute immediately. `productAd + updateStatus` cannot reach
+The remaining routes, including `campaign + updateOffAmazonStrategy`, execute immediately. `productAd + updateStatus` cannot reach
 `archived` at all. `adGroup + updateStatus` does accept `archived`, but that route still
 executes directly; get the user's approval before calling it because archival is irreversible.
 
@@ -160,6 +162,7 @@ is no single schema. Roughly:
 |---|---|
 | `campaign` + `updateAudienceBid` | `index`, `id`, `profileId`, `campaignType`, `audienceId`, `audienceSegmentType`, `audienceBidPercentage` (requested binding and absolute uplift, not queried current values) |
 | `campaign` + `updatePlacementBid` | `index`, `id`, `profileId`, `campaignType`, and whichever placement fields you sent (requested absolute percentages, not queried current values) |
+| `campaign` + `updateBusinessPlacementBid` | Check each campaign and its requested `siteAmazonBusinessAdjustment`. Display 0 as “turn off Amazon Business uplift”. |
 | `campaign` + `updateBudget` | `index`, `campaignId`, `profileId`, `campaignName`, `currentBudget`, `adjustmentType`, `adjustmentAmount`, `projectedBudget` (+ `warnings` only when non-empty) |
 | `campaign` + `updateStatus` | `index`, `campaignId`, `profileId`, `campaignName`, `campaignType`, `currentState` (always `"unknown"`), `targetState` |
 | `keyword` + `updateBid` | `index`, `id`, `profileId`, `keywordText` (looked up), `matchType` (echoed from your request), `previousBid`, `adjustmentType`, `adjustmentAmount`, `projectedBid` |

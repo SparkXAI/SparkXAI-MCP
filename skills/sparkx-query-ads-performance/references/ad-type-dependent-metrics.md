@@ -76,7 +76,9 @@
 
 ## 按事实实体区分的指标
 
-### AI 专属指标 — 仅 campaign 事实实体支持
+### AI 专属指标 — campaign 日粒度
+
+campaign 小时查询和 keywordPlacement 的四个 AI 指标都没有可用值。**不要用其中任一种形态去抓这些行**：已发布版本的 `AISpend` / `AISales` 返回 `0`、`AIACOS` / `AIROAS` 返回 `null`，`pre` 上四个全是 `null`（版本对照表在 `platform-notes.md`），所以 `AISpend IS NULL` 和 `AISpend = 0` 各自只在一个环境成立。小时行靠发起的查询来认，不靠 AI 值；两种形态都不是真的零。
 
 | 指标 | 说明 |
 |------|------|
@@ -117,6 +119,6 @@ TotalSalesAmount、OrderCount、Sessions、PageViews、TACOS、UnitSessionPercen
 
 1. 基础广告指标（Impressions、Clicks、Spend、Sales、ACOS 等）→ 适用于所有广告类型，可以不限 campaignType
 2. NTB/视频/展示型/vCPM归因指标 → 需限制 campaignType 为 non-SP（sponsoredBrands 和 sponsoredDisplay）
-3. AI专属指标 → 仅 campaign 事实实体
+3. AI专属指标 → 使用 campaign 日粒度数据
 4. TopOfSearchIS → 仅 campaign 和 target 事实实体
 5. asin 业务指标 → 仅 asin 事实实体，且禁止与广告层级关联

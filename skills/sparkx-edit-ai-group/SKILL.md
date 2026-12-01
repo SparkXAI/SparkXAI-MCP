@@ -11,7 +11,7 @@ description: >-
   save_sp_sb_ai_managed_group (edit mode). Not for creating a group (use sparkx-create-ai-group)
   or deleting one (use sparkx-delete-ai-group).
 metadata:
-  version: 1.2.7
+  version: 1.2.8
 ---
 
 # Edit AI Managed Group

@@ -129,7 +129,9 @@ Success means the objects were created **locally**. It does not mean they are on
 it does not mean delivery has started. Read back with
 `get_entity_metadata(profileIds=[...], entity='campaign', userContext='...')` and confirm the
 settings that matter — budget, state, targeting type, bidding strategy — before reporting
-success in those terms.
+success in those terms. Add `syncStatus` and `syncDesc` to `select`: `0` = still being pushed
+to Amazon, `1` = created on Amazon, `2` = sync failed. Use `syncDesc` to distinguish an
+explicit Amazon rejection from an unconfirmed result such as a timeout or response parsing error.
 
 ## Naming things in your answer: names first, Amazon ids when asked
 

@@ -150,7 +150,6 @@ The calls below are independent and can be issued in parallel. Every call needs 
   "dateStart": "{this month start}",
   "dateEnd": "{this month end}",
   "metrics": ["Impressions", "Clicks", "Spend", "Sales", "Conversions", "ACOS", "ROAS", "CTR", "CVR"],
-  "pageSize": 500,
   "userContext": "Monthly report - this month's account-level KPIs"
 }
 ```
@@ -165,8 +164,9 @@ No dimension in `select` — global aggregate across all campaigns. **If the AI-
   "factEntity": "adGroup",
   "dateStart": "{this month start}",
   "dateEnd": "{this month end}",
-  "select": ["adGroup.adGroupId_", "adGroup.adGroupName_", "campaign.campaignId_", "campaign.campaignName_", "campaign.campaignType_", "campaign.aiGroupId_", "portfolio.portfolioId_", "portfolio.portfolioName_", "profile.countryCode_"],
+  "select": ["profile.profileId_", "adGroup.adGroupId_", "adGroup.adGroupName_", "campaign.campaignId_", "campaign.campaignName_", "campaign.campaignType_", "campaign.aiGroupId_", "portfolio.portfolioId_", "portfolio.portfolioName_", "profile.countryCode_"],
   "metrics": ["Impressions", "Clicks", "Spend", "Sales", "Conversions"],
+  "orderBy": [{"field": "profile.profileId_", "direction": "ASC"}, {"field": "adGroup.adGroupId_", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "Monthly report - this month's adGroup-level data for structure analysis"
 }
@@ -187,6 +187,8 @@ No dimension in `select` — global aggregate across all campaigns. **If the AI-
   "userContext": "Monthly report - this month's ASIN-level sales for product analysis"
 }
 ```
+
+⚠️ **`TACOS` here is an ASIN-grain TACOS: its numerator is SP + SD spend only.** SB has no ASIN to attribute to, so the spend is short a whole ad type while `TotalSalesAmount` still counts every sale. It understates by roughly the brand's SB share and is not comparable with a store-level TACOS or target. Say which grain the figure is, and give the store-level TACOS alongside when the question is about total ad cost. Details and a worked measurement: `sparkx-query-ads-performance` field reference.
 **g. Last month, Top ASINs** — same shape as (f), shifted back one month, for MoM product comparison (Step 6).
 
 **h. Newly-advertised-product identification** (first SP go-live this month — see the caveat at the end of this step, this is **not** the same as newly listed): `get_entity_metadata` (`entity: asin`). **`asinOpenDate` is NOT a filterable field** — asin's filterable fields are `asin`/`parentAsin`/`sku`/`asinBrand`/`asinTitle`/`asinBsr`/`asinPrice`/`asinInventoryStatus`/the eligibility flags/`asinIsDelete`/`productLine*` — so you can't filter the call by open date. Instead, pull the asin metadata (**fully paginate — loop `page` while `hasNextPage` is `true`; default page size is 100, so a catalog past one page silently truncates otherwise**), then read the returned `asinOpenDate` field and filter to this month's window **client-side**. `asinOpenDate` is a datetime-with-timezone string, e.g. `"2026-06-01 00:00:00 PST"` — not `YYYYMMDD`, and not the `YYYY-MM-DD` used by `dateStart`/`dateEnd` — so parse it and mind the **PST timezone** when judging whether an ASIN opened inside the month, to avoid month-boundary misclassification. (`campaignStartDate`/`EndDate` are strings of no guaranteed shape — a different problem again, not this field's format.)

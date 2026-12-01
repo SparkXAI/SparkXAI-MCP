@@ -52,18 +52,37 @@ Array, each item has `idEntity` (resource type) and `ids` (list of IDs):
 ]
 ```
 
+**On ad logs, `campaign` and `adGroup` together are an AND, not an OR.** The example above means
+"changes to ad group 111222, which must sit under one of those two campaigns" - not "either".
+The ad-group IDs you pass are Amazon's and get resolved to internal ones first; when none of
+them resolves, the query simply returns **no rows** rather than an error, so an empty result can
+mean the ad-group ID was wrong rather than that nothing changed. Check the IDs before reporting
+"no changes". (Managed-group logs do the opposite and union resource dimensions, which is why
+`aiGroup` refuses a mixed `resourceIds` outright - see SKILL.md.)
+
 **`idEntity` enum values**:
 - `campaign` - campaign
 - `adGroup` - ad group
-- `keyword` - keyword
+- `keyword` - keyword, by its **Amazon** keyword ID
 - `target` - targeting
-- `placement` - placement
 - `aiGroup` - AI managed group
 - `portfolio` - portfolio
-- `productLine` - product line
+- `productLine` - product line, by its **internal leaf** ID
 
-**`idType` rule** (optional, auto-inferred if omitted):
-- `amazon` (default): applies to campaign, adGroup, keyword, target, placement, portfolio — these use Amazon's own entity IDs
+**`placement` is refused, with the replacement spelled out in the message:**
+
+```
+Placements have no independent ID. Use entities=['placement'], resourceIds with idEntity
+'campaign' and its Amazon campaign ID, and placementTypes (e.g. ['topSearchAdjustment'])
+or changeField.
+```
+
+An `idEntity` outside the list is refused too - `Invalid resourceIds[].idEntity '<x>'. Valid
+values: [...]` - though the match itself ignores case, so `Campaign` is accepted.
+
+**`idType` rule** (optional, auto-inferred if omitted - but a **wrong** value is now refused:
+`resourceIds[].idType for <entity> must be increment` / `must be amazon`):
+- `amazon` (default): applies to campaign, adGroup, keyword, target, portfolio — these use Amazon's own entity IDs
 - `increment`: applies to aiGroup, productLine — these use SparkX AI's internal auto-increment IDs
 
 ```json
@@ -188,9 +207,10 @@ Operation type filter (fine-grained). More precise than `actionType`. Always pas
 | `campaign` | `EndDate Changed` |
 | `campaign` | `DailyBudget Decreased` |
 | `campaign` | `DailyBudget Increased` |
-| `campaign` | `offAmazonBudgetControlStrategy Changed` |
+| `campaign` | `OffAmazonBudgetControlStrategy Changed` |
 | `campaign` | `AudienceSegmentType Changed` |
 | `campaign` | `SiteAmazonBusinessAdjustment Decreased` |
+| `campaign` | `SiteAmazonBusinessAdjustment Increased` |
 | `campaign` | `Bidding Strategy Down Only` |
 | `campaign` | `Bidding Strategy Fixed Bids` |
 | `campaign` | `Bidding Strategy Up And Down` |

@@ -12,7 +12,8 @@ One of the most common real questions: "how did this week compare to last week" 
   "dateStart": "2026-07-06",
   "dateEnd": "2026-07-12",
   "metrics": ["Impressions", "Clicks", "Spend", "Sales", "Conversions"],
-  "select": ["campaign.campaignId_", "campaign.campaignName_"],
+  "select": ["profile.profileId_", "campaign.campaignId_", "campaign.campaignName_"],
+  "orderBy": [{"field": "profile.profileId_", "direction": "ASC"}, {"field": "campaign.campaignId_", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "This week's campaign performance for WoW comparison"
 }
@@ -25,7 +26,8 @@ One of the most common real questions: "how did this week compare to last week" 
   "dateStart": "2026-06-29",
   "dateEnd": "2026-07-05",
   "metrics": ["Impressions", "Clicks", "Spend", "Sales", "Conversions"],
-  "select": ["campaign.campaignId_", "campaign.campaignName_"],
+  "select": ["profile.profileId_", "campaign.campaignId_", "campaign.campaignName_"],
+  "orderBy": [{"field": "profile.profileId_", "direction": "ASC"}, {"field": "campaign.campaignId_", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "Last week's campaign performance for WoW comparison"
 }

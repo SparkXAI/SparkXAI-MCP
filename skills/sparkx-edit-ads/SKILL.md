@@ -6,14 +6,14 @@ description: >-
   status and bids, promoted products (product ads), negative keywords and negative product
   targets, campaign portfolio membership, campaign name and end date, portfolio budgets/dates,
   and ad group state, name and default bid, plus adding keywords or negative keywords from a
-  keyword list. 31
-  entity+action routes; 15 of them can run a two-phase platform confirmation. Use when the user wants to change / pause / enable / archive / raise / lower
+  keyword list. Supports Amazon Business placement bid adjustments and Off-Amazon campaign strategies.
+  Use when the user wants to change / pause / enable / archive / raise / lower
   / add / copy something on the ads themselves - 改预算 / 暂停广告 / 调价 / 加词 / 加否定词 /
   投放商品 / 复制否定词. Not for AI managed groups (托管组) - creating, editing or deleting
   those uses sparkx-create-ai-group / sparkx-edit-ai-group / sparkx-delete-ai-group. Not for
   reading data (use sparkx-query-ads-performance / sparkx-query-entity-metadata).
 metadata:
-  version: 1.3.0
+  version: 1.3.1
 ---
 
 # Edit Ads
@@ -23,7 +23,7 @@ Use the exact camelCase `budget.type` and `bid.type` values from the tool schema
 (for example, `setTo` or `increasePercent`), without spaces. Percent modes use
 `amount: 10` for 10%, not `0.1`. Legacy space-separated inputs are accepted for
 compatibility; use camelCase when constructing new requests.
-`entity` + `action` select one of **31 registered routes**; an unregistered pair is refused.
+`entity` + `action` select a route from the [route matrix](references/route-matrix.md).
 
 Read [`references/platform-notes.md`](references/platform-notes.md) once first - scope,
 the response envelope, the full `errorType` list, rate limits, and how to tell
@@ -70,8 +70,9 @@ targets just as much as to campaigns.
 
 Do not confuse "irreversible" with "always confirms" - they are different sets:
 
-- **Always confirms, on every call** (8 routes): `campaign + updateBudget`,
-  `campaign + updateAudienceBid`, `campaign + updatePlacementBid`,
+- **Always confirms, on every call**: `campaign + updateBudget`,
+  `campaign + updateAudienceBid`, `campaign + updatePlacementBid`, `campaign + updateBusinessPlacementBid`,
+  `keyword + createFromKeywordList`, `negativeKeyword + createFromKeywordList`,
   `keyword + updateBid`, `target + updateBid`, `adGroup + updateBid`, `productAd + archive`,
   `portfolio + updateBudget`.
 - **Confirms only when the payload contains `archived`** (5 routes): the `updateStatus`
@@ -157,7 +158,7 @@ distinct rejection messages: [`references/archived-guard.md`](references/archive
 | enable / pause / archive a campaign | `campaign` + `updateStatus` | if `archived` |
 | change SP bidding strategy | `campaign` + `updateBiddingStrategy` | - |
 | rename a campaign | `campaign` + `updateName` — **not atomic, on any ad type**; 128 UTF-16 units, no control characters, no U+200B, no HTML tags | - |
-| change a campaign's end date | `campaign` + `updateDates` — `endDate` only, `startDate` is read-only; **clearing is blocked on SD** | - |
+| change a campaign's end date | `campaign` + `updateDates` — `endDate` only, `startDate` is read-only; **clearing is blocked on SP, SB and SD alike** | - |
 | add negative keywords to a campaign | `negativeKeyword` + `create` | - |
 | enable / pause / archive negative keywords | `negativeKeyword` + `updateStatus` — **SB cannot be paused; archiving is the only alternative and it is irreversible. Never substitute it automatically - get the user's explicit choice, then follow the normal confirmation / waiver policy** | if `archived` |
 | copy negative keywords elsewhere | `negativeKeyword` + `copy` | - |
@@ -174,11 +175,14 @@ distinct rejection messages: [`references/archived-guard.md`](references/archive
 | enable / pause / archive negative targets | `negativeTarget` + `updateStatus` | if `archived` |
 | copy negative targets | `negativeTarget` + `copy` | - |
 | change an audience bid uplift | `campaign` + `updateAudienceBid` | always |
-| change placement bid adjustments | `campaign` + `updatePlacementBid` | always |
+| change ordinary SP/SB placement bid adjustments | `campaign` + `updatePlacementBid` | always |
+| set or turn off the Amazon Business placement uplift / 修改或关闭企业购广告位加价 | `campaign` + `updateBusinessPlacementBid` | always |
+| expand Off-Amazon reach / 扩大受众触达 or limit Off-Amazon spend / 限制在亚马逊站外的花费 | `campaign` + `updateOffAmazonStrategy` | - |
 | add / move a campaign into a portfolio | `campaign` + `addPortfolio` | - |
 | remove a campaign from its portfolio | `campaign` + `removePortfolio` | - |
 | set, change or remove a portfolio budget cap | `portfolio` + `updateBudget` | always |
 | change portfolio budget dates | `portfolio` + `updateDates` | - |
+| rename a portfolio | `portfolio` + `updateName` | - |
 | enable / pause / archive an ad group | `adGroup` + `updateStatus` | - |
 | rename an ad group | `adGroup` + `updateName` | - |
 | change an ad group's default bid | `adGroup` + `updateBid` — **SP / SD only**; SB ad groups have no editable default bid | always |
@@ -215,7 +219,7 @@ Step 8 is not optional for anything irreversible or bid/budget related.
 
 ## Two-phase confirmation
 
-Thirteen routes can return a preview instead of writing - eight always, five only when the payload contains `archived`. Full protocol, preview field meanings and
+For routes marked **always** or **if `archived`**, check the confirmation column in the route matrix. Full protocol, preview field meanings and
 failure modes: [`references/confirmation.md`](references/confirmation.md). The parts you
 cannot get wrong:
 
@@ -365,11 +369,9 @@ the id, and the lookup is fuzzier than it looks:
 
 ## Confirm it yourself when the platform does not
 
-Thirteen entity+action pairs **can** require a preview - eight always, five only when the
-payload contains `archived`. The other sixteen write **immediately**, with no preview and
-no undo:
+Routes marked **-** in the route matrix submit immediately. These include:
 
-`campaign + updateBiddingStrategy` - `campaign + updateName` - `campaign + updateDates` -
+`campaign + updateBiddingStrategy` - `campaign + updateOffAmazonStrategy` - `campaign + updateName` - `campaign + updateDates` -
 `keyword + create` - `target + create` -
 `negativeKeyword + create` - `negativeKeyword + copy` - `negativeTarget + create` -
 `negativeTarget + copy` - `productAd + create` - `productAd + updateStatus` -
@@ -453,7 +455,8 @@ bid discussion is how a budget disappears overnight.
 
 ⚠️ **New targets need a bid.** `suggestedBid` on manual product targeting is not available
 before the campaign exists, so for targets added to a *new* campaign there is no suggestion to
-fall back on - use the ad group's default bid or ask, and say which you did.
+fall back on - offer the ad group's default bid as the suggested value and let the user confirm or
+change it; never fill it in silently (the same rule as keywords in `references/write-keyword.md`).
 
 ## What these files do not tell you
 

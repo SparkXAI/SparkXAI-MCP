@@ -1,7 +1,7 @@
 # Campaign writes
 
-Seven routes: daily budget, state, bidding strategy, audience bid adjustment, placement bid
-adjustment, name, end date. (Moving a campaign in or out of a portfolio lives in
+Campaign edits cover daily budget, state, bidding strategy, audience and placement adjustments,
+Amazon Business placement uplift, Off-Amazon strategy, name and end date. (Moving a campaign in or out of a portfolio lives in
 [`write-portfolio.md`](write-portfolio.md).)
 
 ## `campaign` + `updateAudienceBid` - always confirms
@@ -149,6 +149,62 @@ The first call returns a preview, not a write result. The preview echoes the per
 asked for - it does **not** query and show the current adjustments, so if the user wants a
 before/after comparison, read campaign placement metadata yourself first. The usual
 five-minute single-use token rules apply; see [confirmation.md](confirmation.md).
+
+---
+
+## `campaign` + `updateBusinessPlacementBid` — Amazon Business placement
+
+Use this for “set the Amazon Business placement uplift to 30%” / “企业购广告位出价提高到 30%”.
+Send `request.profileIds` and one `request.data[]` item per campaign, with the internal
+campaign `id`, string `profileId`, `campaignType: "sponsoredProducts"` and
+`siteAmazonBusinessAdjustment`. Use one profile per batch, in CA, DE, ES, FR, IN, IT, JP, MX, UK or US.
+The uplift applies to ordinary SP campaigns. Both `AMAZON_BUSINESS` and `AMAZON_HAUL`
+in `siteRestrictions` exclude a campaign. Up to 200 distinct, editable campaigns
+can share one request. An ineligible target blocks the batch before submission.
+
+| User intent | Target value |
+|---|---|
+| Set the uplift to 30% | `30`, an absolute percentage. A current 20% becomes 30%. |
+| Turn off the uplift / 关闭企业购额外加价 | Explicit `0`. Show the switch as off in the preview. |
+| Turn on the uplift without a percentage | Ask which percentage to set before calling the tool. |
+
+Accept integers from 0 through 900. Omit any separate switch, ordinary placement fields,
+audience settings and campaign bidding strategy. To read the setting, use
+`get_entity_metadata(entity="placement")` and the campaign’s `placement="siteAmazonBusiness"`
+row. Its `campaignId` is the write item's internal `id` and its `multiplier` is the
+percentage. A missing row or null multiplier leaves the current value unknown.
+
+Review the requested campaigns and percentages in the confirmation preview. Resend the
+same request with its one-time confirmation token. Report the submission result and use
+placement metadata for readback before claiming the percentage was applied.
+
+## `campaign` + `updateOffAmazonStrategy` — Off-Amazon strategy
+
+Send `request.profileIds` and one `request.data[]` item per campaign with internal `id`,
+string `profileId`, `campaignType: "sponsoredProducts"` and `offAmazonBudgetControlStrategy`.
+Ask the user to choose a strategy if they have only asked to “edit Off-Amazon advertising”.
+
+| Console option | `offAmazonBudgetControlStrategy` |
+|---|---|
+| Expand audience reach / 扩大受众触达 | `MAXIMIZE_REACH` |
+| Limit spend outside Amazon / 限制在亚马逊站外的花费 | `MINIMIZE_SPEND` |
+
+`MINIMIZE_SPEND` can still allow Off-Amazon delivery. An instruction to stop **all**
+Off-Amazon delivery needs clarification. This setting is available to eligible SP campaigns
+in AE, BE, BR, CA, DE, EG, ES, FR, IE, IN, IT, MX, NL, PL, SA, SE, TR, UK and US.
+Up to 200 distinct, editable campaigns can share a batch, including campaigns from different
+authorized profiles in supported marketplaces. A campaign restricted to `AMAZON_BUSINESS` or `AMAZON_HAUL`
+or in an unsupported marketplace causes validation to reject the entire batch. Send only the selected strategy
+and identity fields. Each item takes one of the two explicit values.
+
+This action submits directly, and **sending `request.confirmToken` fails the whole call**
+with `updateOffAmazonStrategy executes directly and does not accept request.confirmToken` -
+nothing is written. A token from another route's preview is still a token: finish a
+`updateBusinessPlacementBid` confirmation first, then build this call without one.
+Verify the strategy and the campaign list before calling.
+Read back the target campaigns with `get_entity_metadata(entity="campaign")` and
+`select: ["campaignId", "profileId", "offAmazonBudgetControlStrategy"]`. Compare the value
+for each campaign with the requested strategy. A missing value leaves that outcome unverified.
 
 ---
 
@@ -376,12 +432,14 @@ synchronization.
 most optional fields here. `name` must not be sent.
 
 - Format `yyyyMMdd`.
-- **An empty string clears the end date** on SP and SB.
-- **Clearing is blocked on SD**: `Clearing SD campaign endDate is temporarily unsupported until
-  the downstream synchronization is fixed`. This is a real downstream defect - the empty string
-  reaches Amazon verbatim and comes back `End date has invalid date format, must be yyyyMMdd`,
-  so the sync fails after the local write appears to succeed. Setting a non-empty SD end date
-  is fine; only clearing is blocked. Tell the user to clear it in the console.
+- **A campaign end date can no longer be cleared, on any type.** SP, SB and SD all reject an
+  empty string. Setting a non-empty end date is fine; only clearing is blocked. Tell the user
+  to clear it in the console. (An empty string still clears a **portfolio** end date - see
+  [`write-portfolio.md`](write-portfolio.md). The two are different entities, so do not carry
+  the portfolio rule over to a campaign.)
+- **`null` is rejected outright**, with a message naming what to do instead: omit `endDate` for
+  `updateName`, send `yyyyMMdd` for `updateDates`, and put dates inside `portfolioBudget` for a
+  portfolio `updateBudget`.
 - **`endDate` must not be earlier than the campaign's current `startDate`** - the server reads
   the current value to check it (`endDate must not be before current startDate`).
 - **It is not compared with today.** A past end date is accepted here; that is deliberate, not

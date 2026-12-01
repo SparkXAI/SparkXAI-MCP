@@ -3,8 +3,11 @@ name: sparkx-category-scorecard
 description: >-
   Compare advertising performance and available brand peer ranges for one specified
   Amazon category or a confirmed set of ASINs. For a broad store request, start with
-  the advertised products and propose a scope. Read-only; no whole-store category
-  ranking, budget allocation, or advertising edit.
+  the advertised products and propose a scope. Use when the user asks
+  "我们这个类目跟同行比怎么样", "保健品的 ROAS 算好吗",
+  "Collagen 的 ACOS 目标设多少合理", "这个类目表现到底好不好".
+  Read-only; no whole-store category ranking, budget allocation, or advertising edit -
+  不出预算清单，也不改账户。
 metadata:
   version: 1.0.2
 ---

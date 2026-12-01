@@ -56,11 +56,17 @@ the volume first with a narrow probe window and say plainly what period can actu
 enumerated. For an AI-activity question, prefer narrowing by `resourceIds` (`aiGroup` is the one
 filter that reliably narrows) over trying to page the whole account.
 
-⚠️ **Rows keep arriving for about two days after the fact.** The log backfills, so the same
-query for "yesterday" can return more rows tomorrow than it does today. A count is a count **as
-of when you ran it** — say so when the number is the answer ("47 changes as of 10:20 today"),
-and never present a recent-day count as settled. Re-running an older window is the way to
-confirm it has stopped moving.
+⚠️ **Today's count is still moving; finished days are settled.** New rows show up within minutes
+of the change. Re-querying a saved pull six weeks later returned the same rows for every finished
+day, Amazon-side Out of Budget events included (measured 2026-11-27). So a count for the current
+day is a count **as of when you ran it** — say so when the number is the answer ("47 changes as
+of 10:20 today"); a finished day needs no such caveat. If a finished day seems to grow, check the
+day boundary first: it follows the timestamp timezone rules below, and a window cut on another
+clock (for example the user's own timezone) shifts rows between days.
+
+When paging, rows that share the same second can straddle a page boundary and one can be
+dropped. If an exact count matters, narrow the window until it fits in one page, or compare
+`totalSize` with the rows you collected.
 
 - `truncated=true` means more matched than could be returned. **You cannot page.** Handle it in this order:
   1. **Prefer steering the user to a single entity.** If they really only care about one kind of change ("just budget changes", "just campaign pause/enable"), guide them to narrow `entities` to a single non-`aiGroup` entity → this switches to Mode A, where you can page through the complete set. Only do this when it matches the user's actual intent; if they genuinely want the full cross-entity history, don't silently narrow — say the result is a partial view.
@@ -164,6 +170,29 @@ says so: `operationSources filtering is not yet available for aiGroup logs, so a
 were not queried` (with `; rows contain ad logs only` appended when ad logs were in scope too).
 **Read the hint before reporting.** Rows coming back without a managed-group row in them is
 not evidence no managed-group change happened - the query never looked.
+
+### `aiGroup` refuses several other filters, and what happens depends on `entities`
+
+Managed-group logs cannot be narrowed by `actionType`, by `operationType`, by `resourceIds`
+that mix more than one `idEntity`, or by a `portfolio` / `productLine` `resourceIds` entry. One
+`idEntity` with several IDs of that type is fine - it is the **mixing** that is refused, because
+the managed-group side unions resource dimensions instead of intersecting them.
+
+| Your `entities` | What happens |
+|---|---|
+| **only `aiGroup`** | the call **fails**: `aiGroup does not support filtering by <list>. Omit these filters to query aiGroup, or select ad entities.` |
+| **mixed, or omitted** | the managed-group half is skipped and `meta.hint` says `Filtering by <list> applies to ad logs only. aiGroup logs were skipped.` |
+
+Same trap as `operationSources` above: in the mixed case you get rows, they are ad logs only, and
+nothing in them says a managed-group change did not happen. Read the hint.
+
+### `placementTypes` can narrow `entities` for you
+
+Leaving `entities` out normally means "all of them" - **except** when `placementTypes` is set and
+`changeField` is not. Then the scope collapses to `["placement"]`, or to
+`["placement", "target"]` when `targetTypes` is also set. So an omitted `entities` plus a
+placement filter is not a whole-account query with a filter on top; it is a placement query.
+Set `entities` explicitly whenever you mean something wider.
 
 **`FEISHU` returns nothing at all today.** Ad logs have no Feishu channel, and the only rows
 that could carry it are the managed-group rows that get skipped. `operationSources: ["FEISHU"]`

@@ -132,11 +132,11 @@ Legacy and AMS-new forms can coexist in the stream and matching is exact/case-se
 | Metrics | Behaviour |
 |---|---|
 | `Impressions`, `Clicks`, `Spend`, `Sales`, `Conversions`, `Units`, `SalesSameSKU`, `ConversionsSameSKU`, `UnitsSameSKU`, `SalesOtherSKU`, `ConversionsOtherSKU`, `UnitsOtherSKU`, `CTR`, `CVR`, `CPC`, `CPA`, `ACOS`, `ROAS` | Available |
-| `AISpend`, `AISales` | Return `0` — placeholder, not a real zero |
-| `AIACOS`, `AIROAS` | Return `null` — placeholder |
+| `AISpend`, `AISales` | **No usable value** at this grain - never a real zero |
+| `AIACOS`, `AIROAS` | **No usable value** at this grain - never a real zero |
 | NTB family, DPV / video / viewability / vCPM / impression-share, ASIN business metrics | **Query fails** (no such column in the stream table) |
 
-Never report AI performance from this entity or divide by those values; use `factEntity: campaign`. Never include a metric from the last row — it breaks the whole call rather than returning blanks.
+Never report AI performance from this entity or divide by those values; use `factEntity: campaign`. **What those fields actually contain differs by server version** - `0` on the released server for `AISpend` / `AISales`, `null` elsewhere and everywhere on `pre`. Neither is a real zero, and the table of what returns what is kept in one place, `platform-notes.md`; do not restate it here. Never include a metric from the last row — it breaks the whole call rather than returning blanks.
 
 ### Placement
 
@@ -252,7 +252,7 @@ placements — always pair the label with its campaign type. Full label table in
 | Field | Description | Enum |
 |---|---|---|
 | `aiGroup.aiGroupId_` / `aiGroup.aiGroupName_` | AI managed group ID/name | — |
-| `aiGroup.aiStatus_` | Status | `0` (not started) / `1` (running) / `2` (paused) |
+| `aiGroup.aiStatus_` | Status | `0` (AI never turned on) / `1` (AI currently running) / `2` (AI turned off) |
 | `aiGroup.targetAcos_` | Target ACOS (%) | — |
 | `aiGroup.aiTargetType_` | Objective | `1` (Drive growth) / `2` (Optimize ROAS) / `3` (Promotion sales boost) / `4` (Drive growth with budget utilization priority) |
 | `aiGroup.aiPersonality_` | AI aggressiveness | `1` (conservative) … `5` (aggressive); `2` reads back as `Moderately Conservative`, `4` as `Moderately Aggressive`. ⚠️ **When `aiTargetType_` is `4` this is the stored value only** - the running personality is locked to `5`; never report it as the effective personality |
@@ -302,12 +302,12 @@ placements — always pair the label with its campaign type. Full label table in
 | Viewability (ViewableImpressions/vCPM) | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Video (VideoCompleteViews/VTR etc) | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Impression share (TopOfSearchIS) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| AI (AISpend/AISales/AIACOS/AIROAS) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | **placeholder only** |
+| AI (AISpend/AISales/AIACOS/AIROAS) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | **no usable value** |
 | ASIN business (TotalSalesAmount/TACOS/Sessions etc) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ |
 
-**`keywordPlacement` caveats**: it's the only hourly-native entity (AMS-sourced, **SP only**, ≤7-day span), and its metric set is the narrowest of any entity — base + Same/Other-SKU + the six derived ratios, nothing else. AI metrics are accepted but meaningless there (`AISpend`/`AISales` come back `0`, `AIACOS`/`AIROAS` come back `null`): don't report or divide by them. See the KeywordPlacement section above for the full available / unavailable split.
+**`keywordPlacement` caveats**: it's the only hourly-native entity (AMS-sourced, **SP only**, ≤7-day span), and its metric set is the narrowest of any entity — base + Same/Other-SKU + the six derived ratios, nothing else. AI metrics are accepted but carry no usable value there (never read any of the four as a real zero - `platform-notes.md` has the by-version table): don't report or divide by them. See the KeywordPlacement section above for the full available / unavailable split.
 
-**Hourly campaign queries** (`factEntity: campaign` + `timeGranularity: hourly`) cover **SP + SB + SD** over a ≤7-day span, but support only a **subset** of the daily campaign metric set: basic traffic, sales/conversion (incl. Same-SKU / Other-SKU), the derived ratios (CTR/CVR/CPC/ACOS/ROAS etc.), NTB, `ViewableImpressions`, and click/view attribution. **Not supported**: DPV, video, and impression-share (e.g. top-of-search IS) — requesting these fails with a `business_error` (`message`: `unknown field 'X'`), not a value. AI metrics are placeholders (`AISpend`/`AISales` return `0`, `AIACOS`/`AIROAS` return `null`) — real AI values are daily-only.
+**Hourly campaign queries** (`factEntity: campaign` + `timeGranularity: hourly`) cover **SP + SB + SD** over a ≤7-day span, but support only a **subset** of the daily campaign metric set: basic traffic, sales/conversion (incl. Same-SKU / Other-SKU), the derived ratios (CTR/CVR/CPC/ACOS/ROAS etc.), NTB, `ViewableImpressions`, and click/view attribution. **Not supported**: DPV, video, and impression-share (e.g. top-of-search IS) — requesting these fails with a `business_error` (`message`: `unknown field 'X'`), not a value. AI metrics carry no usable value (never read any of the four as a real zero - `platform-notes.md` has the by-version table) — real AI values are daily-only.
 
 ## Metrics Reference
 
@@ -418,6 +418,67 @@ cross-check without first establishing which window it was pulled on.**
 
 ⚠️ **Only supported on asin `factEntity`** — do NOT join with Campaign/AdGroup/aiGroup dimensions (causes row duplication). See [`ad-type-dependent-metrics.md`](ad-type-dependent-metrics.md).
 
+#### Two different TACOS, and only one of them is self-consistent
+
+Two figures go by this name, and they are **not the same measure at two zoom levels**. Name
+which one a figure is, every time. **Only the `asin` one is a metric you can request** - this
+skill's `platform-notes.md` lists `TACOS` as `asin`-entity only, and `TotalSalesAmount`, its
+denominator, is an `asin` metric too. The store/campaign figure is one you **compute**: all ad
+spend over store sales, same store, same period, same currency. Never pair store sales with a
+single campaign's spend.
+
+| | Numerator | Denominator |
+|---|---|---|
+| Store-level TACOS (calculated) | **all** ad spend (SP + SB + SD) | store sales |
+| `asin` grain | **SP + SD only** | `TotalSalesAmount` - every sale of those ASINs |
+
+**The denominator is right; the numerator is the problem.** A TACOS denominator is meant to be
+all business sales - that is what separates it from ACOS - and `TotalSalesAmount` cannot be
+split by ad type anyway, because it is the ASIN's sales, not an advertising figure. What is
+incomplete is the spend: SB has no ASIN to attribute to, so the numerator is missing a whole
+ad type while the denominator still counts every sale, including the ones SB contributed to.
+
+**This cannot be fixed at this grain.** There is no SP+SD-only version of `TotalSalesAmount`
+to pair it with, so the figure understates by construction, not by a bug you can work around.
+Measured on one Seller store, 2026-11-01 to 11-14:
+
+```
+asin grain:  6,401.03 (SP+SD) / 29,557.40 = 21.66%   <- what the tool returns
+all spend:   7,183.88          / 29,557.40 = 24.30%
+                                              2.64 points low, 10.9% relative
+```
+
+The error scales with the brand's SB share, so it is largest exactly where SB matters most.
+
+**Do not mix them.** Comparing an ASIN-grain TACOS against a store-level target, or against
+another account's store-level TACOS, compares two different quantities. If an ASIN-level total
+ad cost is what the user wants, say that SB cannot be attributed to an ASIN and give the
+store-level figure alongside, labelled.
+
+#### Ad spend on the `asin` entity is SP + SD only — Sponsored Brands is excluded
+
+**`Spend` on `factEntity: asin` does not reconcile with `factEntity: campaign`, and the whole
+difference is Sponsored Brands.** SB buys a brand headline rather than one advertised product,
+so its spend never attributes to an ASIN row. Measured on one Seller store, two windows, to the
+cent:
+
+| Window | SP | SD | SB | SP + SD | `asin` total |
+|---|---|---|---|---|---|
+| 2026-11-01 - 11-14 | 6,257.48 | 143.55 | 782.85 | **6,401.03** | **6,401.03** |
+| 2026-10-01 - 10-14 | 6,881.01 | 167.20 | 515.95 | **7,048.21** | **7,048.21** |
+
+The practical consequences:
+
+- **An ASIN-grain spend figure is not the account's ad spend.** Call it what it is, and never
+  present it as a store total or a campaign-level reconciliation.
+- **Any TACOS built on it understates the numerator by the whole SB budget**, and the error
+  grows with the brand's SB share. Take the denominator and the numerator from the same grain,
+  or say which ad types the figure covers.
+- You cannot check this with a filter: `campaignType` on the `asin` entity is rejected with
+  `UNSUPPORTED_PERFORMANCE_JOIN`. Compare a `factEntity: campaign` query grouped by
+  `campaign.campaignType_` against the `asin` total for the same profile and dates, as above.
+- For advertised-product metrics that do include SB, use `factEntity: productAd`.
+
 #### Unified metrics on Vendor rows use shipped, not ordered
 
 **`TotalSalesAmount`, `OrderCount`, `UnitCount` mean something different depending on the row's store type** — same field name, different underlying source:
@@ -428,14 +489,30 @@ cross-check without first establishing which window it was pulled on.**
 | `OrderCount` / `UnitCount` | Consumer order count / units | **Amazon-shipped units** (`shippedUnits`) |
 | `TACOS` | `Spend ÷ TotalSalesAmount`, ordered-basis denominator | `Spend ÷ TotalSalesAmount`, **shipped-basis** denominator |
 
-Both are intended to represent "this ASIN's overall retail performance" and **can be summed directly in a mixed Seller+Vendor query** — that's the point of using shipped as the Vendor proxy (Amazon doesn't expose a consumer-order figure for Vendor, since Vendor sells to Amazon, not directly to the consumer). Don't tell the user "Vendor uses a different, incompatible metric" — the values are deliberately unified so `TotalSalesAmount`/`OrderCount`/`UnitCount`/`TACOS` can be treated the same way regardless of `storeType_`.
+Both are intended to represent "this ASIN's overall retail performance" and **can be summed directly in a mixed Seller+Vendor query** — that's the point of using shipped as the Vendor proxy. Don't tell the user "Vendor uses a different, incompatible metric" — the values are deliberately unified so `TotalSalesAmount`/`OrderCount`/`UnitCount`/`TACOS` can be treated the same way regardless of `storeType_`.
+
+#### `Sessions` is not available for Vendor, and says so two different ways
+
+Amazon reports sessions to sellers, not to vendors. **The released version returns `0.0` on
+every Vendor row** - observed on a Vendor ASIN carrying millions in shipped sales - and the
+`pre` branch returns `null` there as of 2026-11-27. Both mean "not provided".
+
+Anything computed from the zero inherits the error: a session-based conversion rate reads
+`0%`, and `UnitSessionPercentage` has no usable denominator. Do not report it as traffic, do
+not put it in a total, and do not let it become a finding. Say sessions are not available for
+Vendor. The same row can carry `BuyBoxPercentage: null` for an equally unavailable field, so
+the marking is not consistent within a row - judge each field on its own. The general rule
+and the other known cases are in [`platform-notes.md`](platform-notes.md) under "A zero that
+means 'unavailable' is not a value".
 
 If the user specifically needs to distinguish ordered vs. shipped (rather than just "total sales"), use the Vendor-specific metrics instead:
 
 | Need | Use | Availability |
 |---|---|---|
-| Consumer-order basis | `OrderedRevenue`, `OrderedTACOS` | **Only under `distributorView_: MANUFACTURING`** — returns `0` under `SOURCING` (Amazon doesn't provide ordered data for the self-supply view) |
+| Consumer-order basis | `OrderedRevenue`, `OrderedTACOS` | Only `MANUFACTURING` rows contribute ordered revenue and ad spend to these metrics. A `SOURCING` group returns `null` for both. A `MANUFACTURING` group with zero ordered revenue returns `0` for revenue and `null` for TACOS. |
 | Amazon-shipped basis | `ShippedRevenue`, `ShippedTACOS` | Available under both `MANUFACTURING` and `SOURCING` |
+
+An ungrouped summary that requests only these two metrics can return an empty row list when both values are unavailable. Include `distributorView_` in the grouping to see each view explicitly.
 
 #### Vendor dimension auto-locking (`distributorView_` / `sellingProgram_`)
 
@@ -470,7 +547,8 @@ Source: platform fix ticket BC-9770, confirmed against the MCP server's `pre` br
 #### Mixed Seller + Vendor queries
 
 - The unified metrics (`TotalSalesAmount`/`TACOS`/`OrganicSales`/etc.) can be aggregated directly across a query spanning both Seller and Vendor profiles — the result is a genuine store-type-blended figure (see "Unified metrics" above for why this is valid).
-- Vendor-specific metrics (`OrderedTACOS`/`ShippedTACOS`/etc.) are **not** safe to read at face value in a mixed query: the numerator (`Spend`) includes every store's ad spend, but the denominator (e.g. `ShippedRevenue`) only has a value on Vendor rows. If the user needs an accurate Vendor-specific ratio in a mixed-store query, either add `storeType_` to `select`/`groupBy` and compute it per store type, or re-query with only Vendor `profileIds`.
+- `OrderedRevenue` and `OrderedTACOS` describe the Vendor `MANUFACTURING` rows in a mixed query. Seller spend and `SOURCING` spend are excluded from `OrderedTACOS`.
+- For `ShippedTACOS`, group by `storeType_` or query Vendor profiles separately. Its numerator includes all selected stores’ spend, while shipped revenue comes from Vendor rows.
 
 ### Common user-to-field mapping
 | User says | Standard field |

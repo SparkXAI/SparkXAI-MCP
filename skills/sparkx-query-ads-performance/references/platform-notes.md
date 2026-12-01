@@ -26,7 +26,7 @@ How to use this:
 - `profiles[].profileId` → the `profileIds` param for all 3 tools
 - `profiles[].countryCode` → resolve "US store" style user references to a profileId
 - `profiles[].profileName` → resolve store-name references
-- **User didn't specify a store** → default to passing **all** authorized `profileIds` (cross-store aggregate; monetary metrics come back in USD — see Currency below)
+- **User didn't specify a store** → default to passing **all** authorized `profileIds` (cross-store aggregate; monetary metrics come back in USD — see Currency below). Report skills (weekly / monthly report, structure analysis, product diagnosis) replace this default with the store rule in their own SKILL.md
 
 **Always source `profileIds` from this call's response verbatim.** Never hand-type an ID, reuse one from an earlier session, or carry one over from a user message without confirming it appears in `profiles[]` — unauthorized IDs now fail the whole request (see below).
 
@@ -69,6 +69,46 @@ Any of the 3 tools can legitimately return zero rows for reasons that have nothi
 
 **Only after working through this sequence** can you responsibly tell the user "there's genuinely no data/activity in that range" — and even then, be specific about what you checked (e.g. "no spend recorded for campaign X between these dates, and the campaign does exist and is enabled") rather than a bare "no data found."
 
+## A zero that means "unavailable" is not a value
+
+Some fields return `0` where the honest answer is "Amazon does not provide this." The call
+succeeds, the row looks complete, and the zero flows into a sum, an average, a chart or a
+conversion rate as if it were measured. Knowing the field returns `0` is not enough - the rule
+is that such a zero is **never read as a quantity**.
+
+**Treat a zero as unavailable, not as none, whenever the field is one Amazon does not supply
+for that row's store type, view or grain.** Report it as "not provided", leave it out of
+totals and ratios, and never let it become a finding ("0 sessions", "0% conversion").
+
+**The same field can come back either way, depending on which server version answered.**
+Three of these zeros were changed to `null` on the `pre` branch on 2026-11-27 and have not
+reached the released version. Until they do, the same query returns `0` in production and
+`null` on `pre`. Both mean unavailable. Read neither as a quantity, and do not treat a `null`
+here as a defect or a `0` here as a measurement.
+
+| Field | Where | Released | On `pre` (2026-11-27 on) |
+|---|---|---|---|
+| `Sessions` | Vendor rows | `0.0`, on an ASIN with millions in shipped sales | `null` |
+| `OrderedRevenue`, `OrderedTACOS` | `distributorView_: SOURCING` | `0` | `null`. See field-reference for the `MANUFACTURING` split |
+| `AISpend`, `AISales` | hourly campaign grain, and `keywordPlacement` | `0` | `null`, matching `AIACOS` / `AIROAS` on the same rows |
+
+Amazon does not report sessions to vendors, provides no ordered data for the self-supply view,
+and has no AI figures below daily grain. None of these is "no traffic", "no revenue" or "no AI
+spend".
+
+**The same row can mark the same situation two different ways.** A Vendor ASIN row has been
+observed returning `Sessions: 0.0` and `BuyBoxPercentage: null` together - both unavailable,
+only one of them marked as such. So a `null` elsewhere in the row is not evidence that a `0`
+was measured, and a `0` is not evidence that the field was ever populated. Decide per field
+from the table above and from the field reference, never from how the rest of the row looks.
+
+**This rule outlives the three rows above.** It exists for the next field of this kind, not
+for these: when a figure is zero and the field is one Amazon does not supply for that row's
+store type, view or grain, say it is not provided rather than reporting a zero.
+
+A derived zero is a different thing and is documented where it is derived - `OrganicSales`
+floored at `0` is a computed result, not a missing value.
+
 ## Diagnosing inflated or non-reconciling numbers
 
 > **Before diagnosing anything: are the two numbers even from the same source?** "Cross-source"
@@ -79,8 +119,8 @@ Any of the 3 tools can legitimately return zero rows for reasons that have nothi
 >   rows;
 > - performance facts from `get_ads_perf` compared with current configuration from
 >   `get_entity_metadata`, or with historical events from `get_operation_log`;
-> - the same logical report run at different times while late-attributed orders, report rows or
->   operation-log backfill are still arriving.
+> - the same logical report run at different times while late-attributed orders or report rows are still
+>   arriving, or before the current day's operation log is complete.
 >
 > **Common cases.** Use campaign facts for a campaign total; do not force that total to equal the
 > sum of ASIN, product-ad, target or search-term detail. A campaign containing one requested ASIN
@@ -254,6 +294,24 @@ The boolean says whether the test holds, so `{"isNull": false}` equals `{"isNotN
 `get_entity_metadata` with `entity='aiGroup_schedule'` ignores pagination entirely and returns every schedule for the group in one call; its response omits `page`/`pageSize`/`hasNextPage`.
 
 `get_operation_log` has **two modes decided by `entities`**. When `entities` is exactly one non-`aiGroup` entity: **real pagination**; loop `page` while `hasNextPage=true` to retrieve the complete set (raise `pageSize` toward 1,000 to cut round trips). When `entities` is empty/multiple or only `aiGroup`: **limit-only**; a single call caps at `pageSize` (max 1,000, or 10,000 for `aiGroup`-only), always time-descending; check `truncated`. On `truncated=true` you cannot page; first prefer steering the user to a single entity (real pagination), otherwise split the date range into non-overlapping sub-windows and recurse (see `sparkx-query-operation-log`'s "Getting a Complete Count"); adding `resourceIds`/`operationType`/`changeBy` filters is a last resort (changes *what* you're searching for; flag the result as partial).
+
+**Page `get_ads_perf` only with a sort on a unique key.** Sort on the grain's own ID before
+paging, written in the qualified form - for campaigns `[{"field": "profile.profileId_", "direction": "ASC"}, {"field": "campaign.campaignId_", "direction": "ASC"}]`
+(the bare `campaignId` is rejected here), with both fields also in `select` - and check that the IDs you collected are unique. If
+you also want a business order such as `Spend` DESC, keep the ID after it as a tie-breaker.
+
+| A **grouped** query (the normal `factEntity` shape) | Released | On `pre` (2026-11-30 on) |
+|---|---|---|
+| with no `orderBy` | no `ORDER BY` is emitted at all | the whole group key is appended `ASC`, so the order is total |
+| with `orderBy` | your keys only, so rows sharing a value can straddle a page boundary | your keys first, then the group key `ASC` as a tie-breaker |
+
+Measured on the released server before the change: a 2,810-row campaign pull (2026-11) returned
+231 rows twice and never returned 231 others, while the row count still looked complete.
+
+**Keep sorting on the ID even against `pre`.** The tie-breaker `pre` adds is the query's own
+`GROUP BY` list, so it moves when the query's grain moves and a query that groups by nothing
+gets nothing added; your own sort is the only one that does not depend on the shape of the
+call. It also costs nothing: a key you already named is not repeated.
 
 ## Date Range Limits
 
@@ -500,7 +558,7 @@ These are semantic mappings the agent should apply automatically when translatin
 | Ads without AI enabled | `{"OR": [{"aiGroup.aiStatus_": 0}, {"aiGroup.aiStatus_": 2}]}` — **`OR` works on `get_ads_perf` only**; `get_entity_metadata` has no logical nodes, use `{"aiStatus": [0, 2]}` there |
 | Active / running ads | `{"campaign.campaignState_": "enabled"}` |
 | Paused keywords | `{"target.targetState_": "paused"}` |
-| "By portfolio" analysis | add `{"portfolio.portfolioId_": {">": 0}}` (exclude campaigns with no portfolio) |
+| "By portfolio" analysis | group by `portfolio.portfolioId_`; campaigns with no portfolio form their own "no portfolio" bucket and stay in the totals. Add `{"portfolio.portfolioId_": {">": 0}}` only when the user asks to see portfolio campaigns alone |
 | "By product line" analysis | add `{"productLine.productLineParentId_": {">": 0}}` |
 | SP ads | `{"campaign.campaignType_": "sponsoredProducts"}` |
 | SB ads | `{"campaign.campaignType_": "sponsoredBrands"}` |

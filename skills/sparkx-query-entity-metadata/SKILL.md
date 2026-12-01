@@ -12,9 +12,9 @@ description: >-
   budget usage, budget usage rate, remaining budget, how much budget is left, out of budget,
   over budget, budget status, budget capped, in-budget time, when did it run out of budget,
   预算使用率, 当前预算使用率, 剩余预算, 预算还剩多少, 超预算, 预算状态, 预算内时长,
-  最近超预算时间, 预算跑满
+  最近超预算时间, 预算跑满, 昨日日终预算使用率, 昨日日终剩余预算
 metadata:
-  version: 1.4.12
+  version: 1.4.13
 ---
 
 # Query Entity Metadata Skill
@@ -44,7 +44,8 @@ Use this tool when the user needs any of the following:
 - Count entities (e.g. how many campaigns, how many portfolios have a budget)
 - **Answer budget-consumption questions about campaigns** - "how much budget is left right
   now", "which campaigns are out of budget", "when did this campaign last run out", "how much
-  of last week was it capped". These need `budgetUsageDateStart` / `budgetUsageDateEnd`; see
+  of last week was it capped". Current usage and yesterday's closing usage are already on every
+  campaign row; capped-time and in/out-of-budget answers need `budgetUsageDateStart` / `budgetUsageDateEnd`; see
   "`entity: campaign` - budget usage" below. **`get_ads_perf` cannot answer them** - subtracting
   its `Spend` from a configured budget is wrong twice over: today's `Spend` is still
   accumulating, and `dailyBudget` is not the figure Amazon computes the usage rate against
@@ -171,16 +172,57 @@ Schedules define time-boxed overrides of the group's settings: a fixed date wind
 - **An SD campaign's blank `audienceId` does not mean SD has no audiences** - SD targets them one level down, as a `T00030` target. Read its targets, not this field.
 - **Auto-update is `autoUpdate` (`0`/`1`), not the presence of `updateFrequence`**, and the enriched enums are **raw values, not display text**.
 
-## `entity: campaign` - budget usage arrives only when you ask for it
+## `entity: campaign` - budget usage
 
-**Budget consumption is available on campaign rows, but only when you pass the two date parameters.** Read [`references/budget-usage.md`](references/budget-usage.md) before answering "how much budget is left" or "which campaigns are capped". Six guards stay here because each one produces a confident wrong answer rather than an error:
+**Two layers on campaign rows.** Every row carries eight flat, read-only fields with no parameters needed: current `currentBudgetUsagePercentage`, `remainingBudget`, `budget`, `usageUpdatedTime`, and yesterday-closing `eodBudgetUsagePercentage`, `eodRemainingBudget`, `eodBudget`, `eodUsageUpdatedTime`. The nested `budgetUsage` object (capped state, last capped time, in/out-of-budget minutes) arrives only when you pass the two date parameters. Read [`references/budget-usage.md`](references/budget-usage.md) before answering "how much budget is left" or "which campaigns are capped". These guards stay here because each one produces a confident wrong answer rather than an error:
 
+- **The flat fields are null for archived campaigns and when no data exists - never 0% and never "in budget".** `meta.hint` counts the archived rows that were nulled; report null rows as unavailable.
+- **Flat `budget` is not `dailyBudget`.** It is the budget Amazon recorded with the usage update (the same figure as `budgetUsage.budgetSnapshot`). Never compute a percentage, spend or remainder by mixing it with `dailyBudget` / `currentBudget`.
+- **`eod*` is yesterday's closing state, not today's.** A daily budget resets to 0% at the store's local midnight, so never present `eodBudgetUsagePercentage` as the current usage.
+- **None of the eight flat fields can be filtered or sorted** - filter or rank on the returned rows instead.
+- **A `select` that names none of the eight cancels them too.** They arrive with no parameters, but only while you let the row come back whole: on `entity: campaign`, passing a non-empty `select` that mentions none of the eight skips the budget-usage lookup entirely, so none of them is in the response. Trimming fields with `select` and then reading a budget figure is the way to get an empty answer out of a store that has one - name the fields you want, or omit `select`.
 - **`budgetUsage: null` is never 0% and never "in budget"** - archived campaign, no Amazon Marketing Stream data, or a failed lookup. `meta.hint` counts each; report those rows as unavailable.
 - **A `select` that omits `budgetUsage` silently cancels the lookup** - the dates are still validated, but nothing is fetched and `meta.hint` says nothing. If you pass `select` at all, `"budgetUsage"` must be in it.
 - **Never rank or threshold on `outOfBudgetPercentage`.** Its denominator is the whole selected window, so a campaign with little history is diluted and sinks below an older one that was capped less. Rank on `outOfBudgetMinutes`.
 - **Never combine `budgetUsage` with `dailyBudget` / `currentBudget`.** The percentage is against `budgetSnapshot`, which on a managed campaign can differ from `dailyBudget` by two orders of magnitude.
 - **`currentBudgetUsagePercentage: 0` alongside spend today is normal.** It is the latest value, not a window aggregate - but it only moves per ~5% of budget consumed, so **quote `usageUpdatedTime` with it** instead of calling it live or stale.
 - **`lastOutOfBudgetTime: null` means "no record in the last 30 days", not "never"**, and a non-null value is the **start** of the last capped period, not proof it is capped now.
+
+## Filtering by label - a different code path, with its own limits
+
+`filters.campaignLabel` (only `entity: campaign`) and `filters.keywordLabel` (only
+`entity: keyword`) select rows by label. Using either on another entity is refused outright:
+`campaignLabel filtering requires entity=campaign` / `keywordLabel filtering requires entity=keyword`.
+
+**They take label IDs, never names.** Resolve a name with `query_labels` first (its own tool,
+under the `amazon_sa_label:write` scope - there is no read-only label scope, so a user who can
+read labels can also write them). A non-string id is refused with
+`<field> requires label ID strings.`
+
+| | `campaignLabel` | `keywordLabel` |
+|---|---|---|
+| one ID, or an array | matches **any** of them | matches **any** of them |
+| `{"and": [IDs]}` | **refused** - campaign takes a string or an array only | matches **all** of them |
+| combines with | `campaignType`, `campaignState`, `portfolioId`, `campaignName` | `campaignType`, `keywordState`, `matchType`, `keywordText` |
+| `pageSize` | **at most 200**, not the usual 500 | **at most 200** |
+| ordering | `campaignId` (default) or `campaignName` | `keywordId` (default) or `keywordText` |
+
+- **The 200 cap is an error, not a clamp**: `Page size for campaignLabel filtering must be at
+  most 200.` A paging loop written against the usual 500 fails on its first call.
+- **The ordering whitelist is an error too**, and it is narrower than it looks: the ID keys in
+  the usual paging advice work, but `profileId` does not, so the two-key
+  `profileId` + `campaignId` sort this skill recommends elsewhere **cannot be used here**. One
+  key, from the two allowed. Omitting `orderBy` defaults to the ID key.
+- **Any other filter is refused** with the allowed list in the message - the two whitelists
+  above are the whole set, not examples.
+- A label the user cannot reach fails the call as an authorization error, not as zero rows.
+- **The label path skips the edit-metadata lookup, and the response does not admit it.** On a
+  label-filtered `entity: campaign` query the server does not run the enrichment that fills
+  `processStatus` and `offAmazonBudgetControlStrategy`, yet it still lists both as supported
+  `select` fields. A blank there is "not fetched", **never** "off" or "not configured". When you
+  need either value, take the campaign IDs the label filter returned and re-read them with an
+  ordinary `get_entity_metadata` call. `keywordLabel` is unaffected - the keyword entity has no
+  edit-metadata fields to begin with.
 
 ## Category and brand ids for product targeting
 
@@ -228,6 +270,8 @@ querying:
 |---|---|
 | `campaignId`, `adGroupId`, `targetId`, `keywordId`, `productAdId`, `negativeKeywordId`, `negativeTargetId`, `aiGroupId` | the **internal** id (`aiGroupId` has no Amazon counterpart) |
 | `amazonCampaignId`, `amazonAdGroupId`, `amazonKeywordId`, `amazonTargetId`, `amazonAdId`, `amazonPortfolioId` | the **Amazon** id |
+
+**A null `amazonCampaignId` is "not assigned yet", not "no campaign".** A campaign whose Amazon id has not come back carries a negative placeholder downstream; the tool never shows you that number - it nulls the field and adds **`amazonCampaignIdText`** with display text, then says so in `meta.hint`: `A null amazonCampaignId means that the Amazon campaign ID is not yet available.`, or `For an unavailable Amazon campaign ID, use amazonCampaignIdText verbatim in the report.` when the text is there. Quote `amazonCampaignIdText` as it came back - never invent an id, never print the negative number, and never report the campaign as missing.
 
 ⚠️ **`portfolioId` means opposite things on different entities** - and this is exactly why
 the field name has to be read *per entity* rather than pattern-matched:

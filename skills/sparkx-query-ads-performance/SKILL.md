@@ -304,7 +304,7 @@ Hour-level data comes from Amazon Marketing Stream (AMS) and is reachable two wa
 - With `hour` selected, rows carry `hour` (0-23) alongside `date`; group by it to build an intraday curve, and remember each row is one hour of one day — averaging hours across days requires you to divide by the number of days, not the number of rows.
 - **Hourly rows arrive fast, but they are not final.** First data for an hour shows up roughly **~2 hours** after that hour ends (confirmed 2026-08) — far sooner than the daily table settles for the same day. Conversions keep being backfilled onto earlier hours after the row exists, so treat recent hours as **provisional rather than incomplete**: readable immediately, possibly revised upward later, and a trailing dip may be backfill-in-progress rather than a real decline. Re-pull before treating them as final.
   **What is *not* established: when an hour stops changing.** That window is undocumented. Conversions attach to the click hour for as long as the ad type's attribution window runs (7-14 days), so an hour can still move days later. Don't quote any single settling figure: the honest statement is "first data in about two hours, backfilled afterwards, final window unknown." If a decision depends on the numbers being final, say the window can't be confirmed.
-- **AI metrics don't exist at hourly granularity on either path.** On `factEntity: campaign` + `timeGranularity: hourly`, `AISpend`/`AISales` come back `0` and `AIACOS`/`AIROAS` come back `null` - placeholders, the same as on `keywordPlacement` below. Real AI values are daily-only: for an AI-vs-manual split, query daily. The hourly campaign metric set is also a subset of the daily one (no DPV, video or impression share) - see `references/field-reference.md`.
+- **AI metrics don't exist at hourly granularity on either path.** On `factEntity: campaign` + `timeGranularity: hourly`, as on `keywordPlacement` below, there are no usable AI figures: on the released server `AISpend` / `AISales` come back as `0` and `AIACOS` / `AIROAS` as `null`; on `pre` all four are `null` (the table in platform-notes). Neither shape is a real zero. Real AI values are daily-only: for an AI-vs-manual split, query daily. The hourly campaign metric set is also a subset of the daily one (no DPV, video or impression share) - see `references/field-reference.md`.
 - **Request and response names differ everywhere, not just on `keywordPlacement`.** `select` takes the qualified form `entity.field_` (`asin.asin_`, `campaign.campaignName_`); the rows come back keyed by the **plain** name (`asin`, `campaignName`). This is normal, not a sign the example is wrong — but it does mean you cannot echo a `select` entry straight back as a response key, and a reader comparing a documented example against a live result will see two different spellings of the same field.
 - `keywordPlacement` uses an asymmetric field naming convention (bare names in the request, `_`-suffixed keys in the response) — see Field Naming Rules.
 
@@ -313,11 +313,11 @@ Hour-level data comes from Amazon Marketing Stream (AMS) and is reachable two wa
 | Metrics | Behaviour |
 |---|---|
 | `Impressions`, `Clicks`, `Spend`, `Sales`, `Conversions`, `Units`; the Same/Other-SKU variants (`SalesSameSKU`, `ConversionsSameSKU`, `UnitsSameSKU`, `SalesOtherSKU`, `ConversionsOtherSKU`, `UnitsOtherSKU`); derived `CTR`, `CVR`, `CPC`, `CPA`, `ACOS`, `ROAS` | **Available** |
-| `AISpend`, `AISales` | Accepted but return **`0`** |
-| `AIACOS`, `AIROAS` | Accepted but return **`null`** |
+| `AISpend`, `AISales` | Accepted, **no usable value** - never a real zero |
+| `AIACOS`, `AIROAS` | Accepted, **no usable value** - never a real zero |
 | NTB family, DPV / video / viewability / vCPM / impression-share, ASIN business metrics | **The query fails** — the underlying table has no such column |
 
-Two different failure modes, so handle them differently: the AI values are **placeholders, not real zeros** — never report AI performance from this entity and never use them as a denominator (use `factEntity: campaign` for AI attribution). The last row isn't a "returns empty" case at all: requesting one of those metrics breaks the whole call, so don't include them — ask for them at campaign / adGroup / target level instead.
+Two different failure modes, so handle them differently: the AI values are **unavailable** whatever shape they arrive in (`platform-notes.md` has the by-version table) — never report AI performance from this entity and never use them as a denominator (use `factEntity: campaign` for AI attribution). The last row isn't a "returns empty" case at all: requesting one of those metrics breaks the whole call, so don't include them — ask for them at campaign / adGroup / target level instead.
 
 ## Supported Dimension Fields, Metrics × Entity Matrix, and Metrics Reference
 
@@ -454,10 +454,10 @@ On error, the response instead follows the shared error envelope described in Pl
 
 ## Notes
 
-- Each page returns up to `pageSize` rows (max 500); use `page` for pagination and check `hasNextPage`. An out-of-range `pageSize`/`page` is an **error**, not clamped — floor computed values at 1
+- Each page returns up to `pageSize` rows (max 500); use `page` for pagination and check `hasNextPage`. **Sort on a unique key whenever you page** (platform-notes, Pagination) - unsorted pages overlap and drop rows without changing the row count. An out-of-range `pageSize`/`page` is an **error**, not clamped — floor computed values at 1
 - `profileIds` is **required**. Always call `get_user_authorized_context` first. If the user doesn't name a store, pass all authorized `profileIds`
 - **Every requested `profileId` must be authorized** — one bad value fails the whole call (`Requested profileIds contain unauthorized values`); nothing is silently dropped
-- Hourly/AMS data (`timeGranularity: hourly` on campaign, or `factEntity: keywordPlacement`) is capped at a **7-day** span, and both paths return `AISpend`/`AISales` as `0` and `AIACOS`/`AIROAS` as `null` — never read AI performance from hourly data
+- Hourly/AMS data (`timeGranularity: hourly` on campaign, or `factEntity: keywordPlacement`) is capped at a **7-day** span, and neither path carries usable AI figures (`0` or `null` by server version - see platform-notes) — never read AI performance from hourly data
 - User says "Orders" -> convert to "Conversions"
 - User says "ASIN" -> default to child ASIN, use `asin.asin_`
 - Max date span 90 days on the `dateStart`/`dateEnd` request itself, max lookback 15 months — split longer windows into multiple ≤90-day calls first; week/month aggregation only reduces row count within each call, it does not raise the 90-day cap

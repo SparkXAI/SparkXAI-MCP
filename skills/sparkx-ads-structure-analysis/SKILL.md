@@ -96,7 +96,7 @@ Constraints you must respect and disclose:
 - **Campaign level only.** There is no hourly adGroup / target / placement / ASIN data — `timeGranularity: hourly` on any other entity is a hard error. So an hourly breakdown cannot be crossed with `portfolio` or `marketplace` beyond what campaign-level `select` fields give you.
 - **7-day window per call, not 30 or 90.** This breaks the skill's default trailing-30-day window: either narrow to ≤7 days, or split the requested window into contiguous ≤7-day calls and aggregate hour-of-day across all chunks. Call it a **sample** only when you deliberately cover a subset (for example, the latest 14 of 30 days), and disclose that subset. If every day is covered by non-overlapping chunks, describe it as a split full-window query, not sampling.
 - **Averaging**: divide each hour's totals by the number of *days* covered, not the number of rows.
-- **No AI columns.** Hourly campaign data returns AI metrics as placeholders (`AISpend`/`AISales` = 0, `AIACOS`/`AIROAS` = null), so an hour-of-day table cannot split AI-managed vs manual spend; leave AI columns out and say so if the user asks.
+- **No AI columns.** Hourly campaign data returns the four AI metrics as placeholders with no usable value (`0` or `null` by server version), so an hour-of-day table cannot split AI-managed vs manual spend; leave AI columns out and say so if the user asks.
 - **Recent hours are provisional, not missing.** Hourly rows appear ~2 hours after the hour ends, but conversions are backfilled onto them afterwards, and **when an hour stops changing is undocumented** — conversions attach to the click hour for as long as the ad type's attribution window runs (7-14 days), so do not quote any single settling figure. Label the trailing hours provisional, say the final window can't be confirmed, and re-pull before treating them as final, rather than reporting a fake evening collapse.
 - **Hour labels are store-local** (the profile's IANA `timezone` from `get_user_authorized_context`, not UTC - see `sparkx-query-ads-performance`'s hourly/AMS example). Say so when you name an hour, and treat a daylight-saving changeover day as ambiguous.
 
@@ -118,7 +118,7 @@ aggressive it should be", not "set 8pm to -40%". When the user wants a specific 
 say plainly that it has to be set in the platform, and offer the AI route as the alternative -
 don't describe an hour matrix you cannot write.
 
-A keyword × placement structural view is also possible (`factEntity: "keywordPlacement"`, SP only, hourly, ≤7 days) — see `sparkx-query-ads-performance`'s hourly/AMS example. Note its AI metrics are placeholders (`AISpend`/`AISales` = 0, `AIACOS`/`AIROAS` = null), so don't put AI columns in that table.
+A keyword × placement structural view is also possible (`factEntity: "keywordPlacement"`, SP only, hourly, ≤7 days) — see `sparkx-query-ads-performance`'s hourly/AMS example. Note its four AI metrics are placeholders with no usable value (`0` or `null` by server version), so don't put AI columns in that table.
 
 **`campaignTier`** — campaigns ranked by spend and cut into five bands, to see whether efficiency
 changes with campaign size ("头部活动是不是最差的", "长尾要不要清"). Not a native field: pull
@@ -204,6 +204,7 @@ Default: trailing 30 days ending yesterday (the current store-local day is still
   "dateEnd": "{window end}",
   "select": ["campaign.campaignType_"],
   "metrics": ["Impressions", "Clicks", "Spend", "Sales", "Conversions"],
+  "orderBy": [{"field": "campaign.campaignType_", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "Structure analysis - breakdown by campaign type"
 }

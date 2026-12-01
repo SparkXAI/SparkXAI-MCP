@@ -156,7 +156,7 @@ no id/name split: report `audienceName` (with `audienceId` when binding one), `k
 
 ### campaign
 
-**Every campaign return field except `processStatus` is filterable** - per the underlying ads API, for the campaign
+**`processStatus` and `offAmazonBudgetControlStrategy` are selectable readback fields only.** Per the underlying ads API, for the campaign
 entity the filterable set otherwise follows the return fields (so `aiGroupId`,
 `portfolioId` and `campaignStartDate`/`campaignEndDate` can all be used in `filters`, not
 just the core fields below; the `campaignAi*Date` fields are placeholders and not worth
@@ -175,6 +175,7 @@ readability only.
 | campaignState | string | `enabled` / `paused` / `archived` |
 | processStatus | string/null | Enriched delivery status. Selectable but **not filterable or sortable**; empty is unknown, not enabled/delivering |
 | biddingStrategy | string | `legacyForSales` / `autoForSales` / `manual` / `ruleBased` |
+| offAmazonBudgetControlStrategy | string/null | SP Off-Amazon strategy. Use `select: ["campaignId", "profileId", "offAmazonBudgetControlStrategy"]` to verify `MAXIMIZE_REACH` or `MINIMIZE_SPEND` after a write. An empty or missing value gives no evidence of either option. |
 | targetingType | string | `auto` / `manual` |
 | costType | string | `cpc` / `vcpm` |
 | isAiCreate | int | `1` / `0` |
@@ -195,7 +196,20 @@ actually asked for, give `amazonCampaignId`. The same split applies to every ent
 Full convention, including the three exceptions, in
 [`platform-notes.md`](platform-notes.md) -> "Naming things in your answer".
 
-**⚠️ "How much budget is left today?" - read `budgetUsage.remainingBudget`, not `dailyBudget`/`currentBudget`.** Those two are configuration values, not a live spend ledger, and subtracting `get_ads_perf`'s today's-`Spend` does not help either, since that figure is still accumulating through the day (see PLATFORM_NOTES.md → Data freshness). Query with `budgetUsageDateStart` = `budgetUsageDateEnd` = today and answer from `budgetUsage` (Amazon's own figure, refreshed each time another 5% of the budget is spent). When `budgetUsage` is null, tell the user it can't be answered reliably rather than presenting a subtraction as if it were precise.
+**⚠️ "How much budget is left today?" - read `remainingBudget`, not `dailyBudget`/`currentBudget`.** Those two are configuration values, not a live spend ledger, and subtracting `get_ads_perf`'s today's-`Spend` does not help either, since that figure is still accumulating through the day (see PLATFORM_NOTES.md → Data freshness). Answer from the flat `remainingBudget` that every campaign row already carries (Amazon's own figure, refreshed each time another 5% of the budget is spent; the same value as `budgetUsage.remainingBudget`, so no dates are needed) and quote `usageUpdatedTime` with it. When it is null, tell the user it can't be answered reliably rather than presenting a subtraction as if it were precise.
+
+**Flat budget usage fields - on every campaign row, no dates needed** (read-only: neither filterable nor sortable; all eight are null on archived rows; full rules in [`budget-usage.md`](budget-usage.md)):
+
+| Field | Type | Scope | Notes |
+|---|---|---|---|
+| currentBudgetUsagePercentage | number / null | current | Same value as `budgetUsage.currentBudgetUsagePercentage`. **Can exceed 100** |
+| remainingBudget | number / null | current | Same value as `budgetUsage.remainingBudget`; for a `lifetime` budget it is what is left for the whole life, read `budgetType` |
+| budget | number / null | current | Budget Amazon recorded with the latest usage update (= `budgetUsage.budgetSnapshot`). **Not `dailyBudget`** - never combine them |
+| usageUpdatedTime | string / null | current | `YYYY-MM-DD HH:mm`, store timezone (the flat fields do not name it) |
+| eodBudgetUsagePercentage | number / null | yesterday close | Usage at the last record up to 23:59:59 of the previous day, store timezone. **Not today's usage** |
+| eodRemainingBudget | number / null | yesterday close | `max(eodBudget × (1 - eod usage%), 0)`, row currency |
+| eodBudget | number / null | yesterday close | Budget recorded with that closing record - historical, not today's budget |
+| eodUsageUpdatedTime | string / null | yesterday close | Time of the record the closing values came from |
 
 **Budget usage - only when `budgetUsageDateStart`/`budgetUsageDateEnd` are passed** (one nested `budgetUsage` object per row; neither filterable nor sortable; full rules in [`budget-usage.md`](budget-usage.md)):
 
@@ -221,6 +235,8 @@ Full convention, including the three exceptions, in
 | campaignEndDate | **string — see date note below** | same; `""` when there is no end date |
 | portfolioId | number | **This is the AMAZON portfolio ID, not the internal one** — see "Joining campaigns to portfolios" below |
 | aiGroupId | number | — |
+| syncStatus | number | Result of pushing the campaign to Amazon: `0` still being pushed / `1` created on Amazon / `2` sync failed. Read `syncDesc` to distinguish an explicit rejection from a timeout or other error that leaves the Amazon result unconfirmed. Filterable (`in`, `notin`, `!=`, `ne`) and sortable. A successful create call only means the campaign was saved locally |
+| syncDesc | string | Failure detail when `syncStatus` is `2`. It can contain an explicit Amazon rejection such as `number of non archived campaigns exceeds the limit per advertiser`, or a request error that leaves the Amazon result unconfirmed. `SUCCESS` once synced |
 | campaignAiFirstOnDate | string | Placeholder - always `""` for now; not sortable (orderBy is rejected) |
 | campaignAiLastOnDate | string | Placeholder - always `""` for now; not sortable (orderBy is rejected) |
 | campaignAiLastOffDate | string | Placeholder - always `""` for now; not sortable (orderBy is rejected) |
@@ -495,6 +511,11 @@ One row per campaign × placement combination.
 | placementText | string | Localized label — **only the SP values are translated**; SB rows echo the raw value (`home`, `detailPage`, `other`). Use `enum-i18n.md` for SB |
 | multiplier | string | Bid-adjustment **percentage** as a decimal string: `"50.00"` = +50%, `"0.00"` = no adjustment — **not a money amount**. Range 0–900; a stored value outside it (historically `-99`) comes back `null` - report that adjustment as unavailable, never as 0% |
 | writeField | string | The `batch_update_ads` field for this placement (`topAdjustment`, `homeAdjustment`, …) — use it rather than mapping the label yourself. Comes back **empty** on SB `topOfSearch`; fall back to the placement-field table in `sparkx-edit-ads`'s `references/write-campaign.md` |
+
+To edit an SP `siteAmazonBusiness` row, use `batch_update_ads(entity="campaign",
+action="updateBusinessPlacementBid")`. Copy the row's internal `campaignId` into `data[].id`
+and use `siteAmazonBusinessAdjustment` for the target integer percentage. Other placement
+rows use `campaign + updatePlacementBid`.
 
 **This and the placement performance entity agree on SB now.** Both return SB's four
 placements with their own values (the performance entity used to return three and put the

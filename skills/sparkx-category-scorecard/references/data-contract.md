@@ -48,7 +48,10 @@ With a verified or customer-confirmed child-ASIN set, use `get_ads_perf` with
 `factEntity: "asin"`, `filters: {"asin.asin_": {"in": [...]}}` and metrics
 `["Spend", "Sales", "ACOS"]`. Omit `select` for a single scoped total; use
 `select: ["asin.asin_"]` only for a bounded product breakdown. Keep one currency and
-state that these are the ASIN-grain ad metrics, not every campaign's entire spend.
+state that these are the ASIN-grain ad metrics, not every campaign's entire spend: the
+ASIN grain carries **SP and SD only**, because SB has no ASIN to attribute to. Measured on one
+store it was the whole gap between the two grains, to the cent. Never present an ASIN-grain
+total as the account's ad spend, and do not derive a TACOS from it.
 Do not add a parent and its children in the same total. Unknown assignments are not
 zero spend. Do not quote a whole-store unknown spend percentage unless that denominator
 and the unassigned spend were directly established for the same scope and window.
@@ -114,6 +117,30 @@ explicit `asins` for the confirmed set, and complete Sunday-Saturday weeks insid
 period. SQP covers Seller profiles in US, CA, UK, DE, FR, IT, ES and JP, and only ASINs with
 recent ad spend, so partial coverage is normal.
 
+**Read `notes` before using this pull at all - rows or no rows.** A Seller profile whose
+SP-API authorization is missing or expired is not supported, but the call still succeeds and
+**still returns whatever rows are already stored for that store** - the note calls them
+historical or possibly incomplete. A non-empty result is therefore not proof the market axis
+is usable, which is exactly how a stale quadrant gets published. When that note is present the
+market axis is unavailable: hold the quadrant exactly as for a refused call, use any returned
+rows as background only and never as the axis, say the store needs SP-API authorization, and
+never record it as low market demand or as 0% coverage.
+
+**An empty pull with no such note is a third state, not the same one.** The note is written for
+exactly two states, missing and expired SP-API authorization. A tenant not onboarded for this
+data produces no note, and neither does a store whose authorization lookup did not answer in
+time - that runs on a short timeout and falls back to `UNKNOWN`, which is silent. So an
+unexplained empty result means the reason is unknown: hold the quadrant the same way, record
+"SQP access / onboarding status to confirm", and do **not** tell the user to re-authorize a
+store whose authorization was never reported as a problem - and still never record it as low
+market demand or 0% coverage.
+
+**A market-only pull is the one case where the rows survive the note.** When the note ends with
+"Any returned rows are cross-store market data", those rows come from the cross-store market
+table, not from this store's stored data, and they are usable - the store's authorization is a
+separate statement from market coverage. The paragraph above applies to store-level pulls, whose
+note instead ends with "Returned store data may be historical or incomplete".
+
 Read own purchases per click against the market's on the same rows, recomputing both from
 summed counts; never average the returned rates.
 
@@ -150,8 +177,13 @@ Use a few named candidates only, not an account-wide metadata pull. For example:
 }
 ```
 
-Replace the identifiers and dates. **Both budget usage dates and the `budgetUsage`
-field in an explicit `select` are required for this read.**
+Replace the identifiers and dates. **Both budget usage dates and the `budgetUsage` field in
+an explicit `select` are required for the nested object** - and that object is what this
+workflow needs, because `outOfBudgetMinutes` has no flat equivalent. Since sparkx-query-entity-metadata
+1.4.13 every campaign row also carries eight flat budget-usage fields with no parameters
+(`currentBudgetUsagePercentage`, `remainingBudget`, `budget`, `usageUpdatedTime` and the four
+`eod*`), so "how much is left right now" needs no dates at all. All eight are null on archived
+rows.
 
 **Budget usage has its own window and it is not the report's.** The dates must start no
 earlier than 30 days ago, end no later than tomorrow, and span at most 30 days. A request

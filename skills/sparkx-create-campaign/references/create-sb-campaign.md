@@ -102,7 +102,8 @@ appended; a value that already contains `:` is sent unchanged.
 
 ## What success means
 
-The same as SP: the campaign exists **locally**, with local ids. The push of ads, keywords,
-targets and the creative to Amazon is asynchronous and its result is not returned here. Say the
-campaigns were created and that the Amazon sync result is unconfirmed. Do not say they are live
-or delivering.
+The same as SP: the campaign exists **locally**, with local ids. The push to Amazon is
+asynchronous and its result is not returned here. Read it back as described in `SKILL.md`
+(step 9): `syncStatus` / `syncDesc` of `get_entity_metadata(entity='campaign')`. Do not say the
+campaigns are live or delivering until every `syncStatus` is `1`. The sync status of the ads,
+keywords, targets and the creative is not exposed.

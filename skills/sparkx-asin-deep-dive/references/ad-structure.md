@@ -74,6 +74,11 @@ roughly a 58% chance of happening to a perfectly good entrance. Below the floor,
 prove nothing. Derive the floor from the account's own CVR rather than carrying this example's
 numbers — and print the CVR you used.
 
+Orders keep arriving for up to 7 days (SP on a Seller profile) or 14 days (other ad types)
+after the click. When the window ends within 3 days of today, say that zero-order candidates
+from those last days are provisional, or end the window 3 days before today as
+search-term diagnosis does.
+
 Hand the candidates to `sparkx-search-term-diagnosis` rather than deciding negatives here. That
 skill holds the progressive 30 / 60 / 90-day verification and the checks that stop a negative from
 killing a live keyword; duplicating them here would let the two drift apart.
@@ -101,7 +106,7 @@ category has no same-configuration comparison, say so and compare per-unit econo
 configuration difference stated as a caveat.
 
 Within a layer, the pause candidates are: spend over threshold with no orders; ACOS over the limit
-while another child in the layer is sellable; stock cover below `lowStockDays` (default 10); zero sellable units with
+while another child in the layer is sellable; stock cover below `lowStockDays` (default 14); zero sellable units with
 the campaign, ad group and product ad all still enabled (say "still configured to spend" unless
 recent daily spend proves delivery is live). A child launched under 14 days ago goes to limited observation, not
 to a pause.

@@ -143,6 +143,29 @@ faster when ACOS is badly off target. Field: `bidPerformanceStrictAcosStatus` (`
   hitting ACOS. **Confirm this tradeoff with the user before enabling**, and don't turn it
   on by default for every stability-target group.
 
+### Telling the customer whether it is active
+
+The ticked checkbox and what the AI actually does can differ, and a reply built around field
+names reads like a bug report. When the customer asks whether ACOS priority mode is on or was
+used, answer in this order, in product terms:
+
+1. **Lead with the effect, in one sentence**: is it actually working, and did anything change
+   compared with before (for example the group the settings were copied from)? "Nothing
+   changed - it wasn't active in the old group either" goes first, not last.
+2. **Say "ticked but not active", and that this is not an error**: the conditions above are not
+   all met, so the AI bids as if the mode were off. Don't stop at "it's on but isn't doing
+   anything" - without the reason it sounds broken.
+3. **Read all four conditions before answering, then list each with its current value**:
+   Objective (Maintain Stability), Adjust bids by performance (on, AI mode), the AI personality
+   that drives it (3 or higher), Auto Pacing (off). Naming only the first unmet one sends the
+   customer to fix it and still see no effect.
+4. **Use the page's labels**: no field names, no "12 action spaces". Personality is a number
+   only - "AI personality: 2" on legacy accounts, "AI personality for Adjust bids by
+   performance: 2" on per-action-space accounts - never "Conservative" or another text label.
+5. **End with the choices and let the customer pick**: leave it (bidding stays as it is today),
+   untick it so the setting isn't misleading, or meet the missing conditions, with the tradeoff
+   above. Change nothing until they choose.
+
 ## Target switches and word-list fields
 
 **Word-list settings are now writable** (they were not before - any guidance saying "configure

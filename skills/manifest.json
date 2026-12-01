@@ -1,8 +1,8 @@
 {
   "$schema_note": "Machine-readable manifest of SparkX AI MCP official skills. Version fields must stay in sync with each skill's SKILL.md frontmatter (`metadata.version`).",
   "manifest_version": 1,
-  "updated_at": "2026-11-26",
-  "release": "v1.4.1",
+  "updated_at": "2026-12-01",
+  "release": "v1.4.2",
   "skills": [
     {
       "name": "sparkx-query-ads-performance",
@@ -15,7 +15,7 @@
     },
     {
       "name": "sparkx-query-entity-metadata",
-      "version": "1.4.12",
+      "version": "1.4.13",
       "required": true,
       "mcp_tools": ["get_entity_metadata"],
       "scopes": ["amazon_sa_ads_configuration:read"],
@@ -42,7 +42,7 @@
     },
     {
       "name": "sparkx-edit-ai-group",
-      "version": "1.2.7",
+      "version": "1.2.8",
       "required": true,
       "mcp_tools": ["edit_sd_ai_managed_group", "save_sp_sb_ai_managed_group", "save_sp_sb_ai_group_schedule", "get_ai_group_template", "get_sp_sb_ai_personality_recommendation"],
       "scopes": ["amazon_sa_managed_group:write"],
@@ -60,7 +60,7 @@
     },
     {
       "name": "sparkx-edit-ads",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "required": true,
       "mcp_tools": ["batch_update_ads"],
       "scopes": ["amazon_sa_campaign_edit:write"],
@@ -194,6 +194,24 @@
       "scopes": ["amazon_sa_ads_logs:read", "amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_campaign_edit:write", "amazon_sa_managed_group:write"],
       "path": "sparkx-promo-reset",
       "description": "After a promotion, recover every human bid, budget, placement and managed-group change and its pre-promo value from the operation log, and restore it - all at once, or by post-promo performance (now, stepped down over days, or left to the customer), as the user chooses - or from the customer's own uploaded record of the pre-promo values - with preview, undo file and read-back."
+    },
+    {
+      "name": "sparkx-ai-managed-audit",
+      "version": "1.0.0",
+      "required": false,
+      "mcp_tools": ["get_entity_metadata", "get_ads_perf", "get_operation_log"],
+      "scopes": ["amazon_sa_ads_configuration:read", "amazon_sa_performance_data:read", "amazon_sa_ads_logs:read"],
+      "path": "sparkx-ai-managed-audit",
+      "description": "Audit AI managed groups against a configurable success standard: deterministic 卓越/优秀/良好/一般/差 grading, plus per-group configuration recommendations (split, objective, target ACOS, personality, action space)."
+    },
+    {
+      "name": "sparkx-manage-sa-labels",
+      "version": "1.0.0",
+      "required": false,
+      "mcp_tools": ["query_labels", "query_label_resources", "save_labels", "delete_labels", "manage_label_resources"],
+      "scopes": ["amazon_sa_label:write"],
+      "path": "sparkx-manage-sa-labels",
+      "description": "Manage Amazon SA labels: browse or search labels, find one by name, read permissions, rules and schedule, create manual / rule / automatic labels, rename, change shops, visibility or owner, move children, and add, remove or replace campaign, keyword and ASIN associations. Not a keyword list, and labels are not a performance dimension."
     }
   ]
 }

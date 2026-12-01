@@ -1,12 +1,12 @@
 # Route matrix
 
-29 registered `entity` + `action` routes. An unregistered pair throws
+The table lists registered `entity` + `action` routes. An unregistered pair throws
 `Batch update route is not implemented` (the message lists what is registered).
 
 `entity` values that have routes here: `campaign`, `keyword`, `target`, `productAd`,
 `negativeKeyword`, `negativeTarget`, `portfolio`, `adGroup`.
 `action` values: `create`, `updateStatus`, `updateBudget`, `updateBiddingStrategy`,
-`updateAudienceBid`, `updatePlacementBid`, `updateBid`, `updateName`, `addPortfolio`,
+`updateAudienceBid`, `updatePlacementBid`, `updateBusinessPlacementBid`, `updateOffAmazonStrategy`, `updateBid`, `updateName`, `addPortfolio`,
 `removePortfolio`, `updateDates`, `archive`, `copy`.
 
 ## The payload array name differs per route
@@ -48,6 +48,8 @@ that points at the field you thought you sent.
 | 29 | `campaign` + `updateDates` | `request.data` | SP / SB / SD, one campaignType per batch | - |
 | 30 | `keyword` + `createFromKeywordList` | `request.data` + `request.fromKeywordList` | **SP / SB manual keyword ad groups** | always |
 | 31 | `negativeKeyword` + `createFromKeywordList` | `request.target` + `request.fromKeywordList` | `businessType=campaign` **SP only**; `adgroup` SP / SB | always |
+| 32 | `campaign` + `updateBusinessPlacementBid` | `request.data` | SP, one profile in a supported marketplace. Excludes `AMAZON_BUSINESS` and `AMAZON_HAUL` campaigns | always |
+| 33 | `campaign` + `updateOffAmazonStrategy` | `request.data` | SP in supported marketplaces. Excludes `AMAZON_BUSINESS` and `AMAZON_HAUL` campaigns | - |
 
 `request.profileIds` is required on **every** route.
 
@@ -68,11 +70,18 @@ the destination rather than moving anything.
 Routes 1-2, 4, 7, 10 are "internal" routes; the rest are "page" routes. For a Skill the
 only observable differences are:
 
-| | Internal (1-2, 4, 7, 10) | Page (the other 24) |
+| | Internal (1-2, 4, 7, 10) | Page routes |
 |---|---|---|
 | Invalid item | whole batch refused, **message lists every bad item** ("N of M items are invalid") | whole batch refused, **message names only the first** |
 | Success payload | `{total, successCount, failCount, results[{id, success, message}]}` — `results[].id` is the **outer item's** key (`campaignId` at campaign level, `adGroupId` at ad-group level), not a created child id; `message` is `success` or the failure reason | `{code, message, data}` on success only |
 | Non-success from downstream | three shapes: a failed envelope is raised as a tool error, a missing/mismatched `results` list becomes `ambiguous_write`, and otherwise per-item `results[].success=false` | raised as a tool error - **never** appears as `data.code != 0` |
+
+**Routes 32 and 33 are page routes that do not use that success payload.** They report
+rejections as `data.data.reason[]`, each entry carrying `index`, `field`, `rule` and `message`;
+`index` is zero-based **against `request.data` as submitted**, not against any sorted order, so
+keep the submitted order to identify the campaign. `meta.hint` says the same thing per route,
+and the success count means accepted, not saved - read the value back with
+`get_entity_metadata` either way.
 
 Neither family does per-item partial acceptance at validation time. Checking `data.code`
 for failure on a page route will never find one.

@@ -3,8 +3,11 @@ name: sparkx-sqp-insight
 description: >-
   Diagnose Amazon Search Query Performance (SQP) for selected search terms or ASINs.
   Compare own and market demand, purchase share, conversion, and weekly ABA evidence;
-  use ad performance and change history as context when asked. Read-only, no execution
-  or budget plan. Use for SQP, market share, search-term drops, and launch traction.
+  use ad performance and change history as context when asked. Use for SQP, market share,
+  search-term drops, and launch traction, or when the user asks
+  "这几个词上我拿到多少份额", "这个月销售为什么下滑",
+  "订单丢在哪一步", "品牌词和通用词差多少", "新品起量了吗".
+  Read-only, no execution or budget plan - 只给诊断，不出改动清单。
 metadata:
   version: 1.0.2
 ---

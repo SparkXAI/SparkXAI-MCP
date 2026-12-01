@@ -106,6 +106,14 @@ Show every supported switch separately as on/off for a complete read. Subordinat
 under their parent switch; they are not additional action spaces. Do not infer one switch from a
 sibling field.
 
+**ACOS priority mode can be ticked but not active.** It takes effect only on SP groups whose
+Objective is Maintain Stability, with Adjust bids by performance on in AI mode, the AI
+personality that drives it at 3 or higher, and Auto Pacing off. When the customer asks whether
+it is on or was used, don't stop at the checkbox: read all four, lead with whether it is
+actually working, list each condition with its current value, and say that ticked-but-inactive
+is not an error. Which personality field counts on which account: the create / edit skills'
+`coupling-rules.md`.
+
 ## Managed-Group Rule Names
 
 The codes below are internal routing keys. Use only the product-facing name in the answer.

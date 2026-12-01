@@ -15,7 +15,7 @@ Two kinds of numbers drive the suggestions, and the reasons must show both:
 | Clicks needed for "restore now" | 20, and at least 2x the store's clicks per order | 5 |
 | "Barely spent" spend ceiling | 10 x the store's average CPC over the normal period | 5 |
 | Step-down cut-offs | raised < 1.5x -> at once; >= 2x with high CVR -> 3 days | 5 |
-| Low stock | promoted ASINs' days of cover under about 2 weeks | 5 |
+| Low stock | promoted ASINs' days of cover under 14 days | 5 |
 | Binding budget | out of budget on 2 of 3 post-promo days (every day when only 1-2 exist) | 7 |
 | Attribution lag | 7 days Seller SP; 14 days SB, SD and any Vendor | 4 |
 
@@ -133,7 +133,7 @@ up to 7 days for Seller SP, 14 days for SB, SD and any Vendor profile
 
 Then overrides:
 
-- **Product low on stock** (the promoted ASINs' `asinDayAvailability` under ~2 weeks, Seller
+- **Product low on stock** (the promoted ASINs' `asinDayAvailability` under 14 days, Seller
   profiles with SP-API only) -> restore now: "库存只够 9 天，不要把剩余库存花在高价流量上".
 - **A deal still running** (from Step 1) -> hold until it ends - only the items whose campaigns
   advertise a deal ASIN (at least half of their advertised products; the prep change log's

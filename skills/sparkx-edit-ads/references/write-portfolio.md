@@ -58,6 +58,22 @@ The preview's `current` is the queried configuration; `submitted` is what MCP pr
 multi-item omission may not update that portfolio. Phase 2 returns
 `meta.submittedChanges`; it describes the submitted payload, not guaranteed Amazon state.
 
+## Portfolio name
+
+`portfolio + updateName` executes directly. Send `name` and omit `endDate` - a null `endDate`
+is rejected with a message telling you to omit it for a name edit.
+
+- Non-blank, verbatim: **spaces are preserved**, so do not trim or normalise what the user gave.
+- Valid Unicode with **no CR or LF**.
+- At most **200 UTF-16 code units and 255 UTF-8 bytes** - two different limits, and a name of
+  CJK or emoji characters can pass the first and fail the second. Count both before sending.
+- **Every other non-archived portfolio in the same profile must have a different name**, and
+  the comparison is **case-sensitive**: `Brand A` and `brand a` can coexist.
+- Success returns the verified `portfolioName`; report that value rather than the one you sent.
+
+These limits are the portfolio's own. Campaign names are 128 characters and reject control
+characters, U+200B and HTML tags - do not carry one entity's rule over to the other.
+
 ## Portfolio dates
 
 `portfolio + updateDates` executes directly. Dates are valid `yyyyMMdd` strings and are

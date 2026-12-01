@@ -2,6 +2,26 @@
 
 本文件记录 SparkX AI MCP Skills 与配套文档的版本变化。
 
+## [1.4.2] - 2026-12-01
+
+### 新增
+
+- **`sparkx-manage-sa-labels` `1.0.0`** —— 五个标签工具（`query_labels`、`query_label_resources`、`save_labels`、`delete_labels`、`manage_label_resources`）。搜索和查看标签，创建手动 / 规则 / 自动标签，改名、换店铺、改可见性或归属，移动子标签，以及挂载或解除活动、关键词和 ASIN 关联。**五个都在 `amazon_sa_label:write` 之下，包括两个只读的**——没有只读的标签权限。该权限只决定工具能不能调用；每个标签还会被单独校验，读只要命中它的任意一个店铺，写则要覆盖它全部店铺。**影响超过 200 个标签的操作会被整体拒绝**，一个都不写。本 Skill 按服务端源码编写，标签工具尚未随已发布的服务上线，其中的行为都没有在真实租户上跑过。
+- **`sparkx-ai-managed-audit` `1.0.0`** —— AI 托管组诊断：按可配置的成功标准给托管活动确定性评级，挑出差级活动，并按托管组给出拆组 / 目标 / 人格 / 行动空间的调整建议。客户可以提供自己的标准，并绑定到自己的账号。
+
+### 变更
+
+- **`sparkx-query-entity-metadata` `1.4.12` -> `1.4.13`。** Campaign 行现在带八个不需要任何参数的扁平预算使用字段（`currentBudgetUsagePercentage`、`remainingBudget`、`budget`、`usageUpdatedTime` 和四个 `eod*`），"现在还剩多少预算"不再需要日期——但**非空的 `select` 里一个都没点到这八个时，整个预算补查会被跳过**，有预算的店铺因此会读出空答案。另外补上 `campaignLabel` / `keywordLabel` 过滤及其三道限制（每页上限 200、排序只认两个键、元数据补查被跳过），并写明 `amazonCampaignId` 可能为 `null`——那是"还没分配"，不是"没有这个活动"。
+- `sparkx-edit-ai-group` `1.2.7` -> `1.2.8`，`sparkx-edit-ads` `1.3.0` -> `1.3.1`。
+- **操作日志**，按服务端更正（版本不变）：`placement` 不再是 `idEntity`，传了会被拒并在报错里给出替代写法；清单外的 `idEntity` 或 `idType` 同样被拒；`aiGroup` 不接受按 `actionType`、`operationType`、跨 `idEntity` 的 `resourceIds`，以及 `portfolio` / `productLine` 资源筛选——**`entities` 里只有 `aiGroup` 时整个调用失败，混查或省略时则静默跳过托管组那半，只在 `meta.hint` 里说一句**；`placementTypes` 会把省略的 `entities` 收窄成 `["placement"]`。
+- **SQP 与市场数据**，按服务端更正（版本不变）：未授权 SP-API 的店铺返回的是已存的行而不是报错；提示按 `marketOnly` 分叉，市场专查返回的行是跨店铺市场数据、仍然可用；授权状态查询走短超时并回落到 `UNKNOWN`，而 `UNKNOWN` 不写提示——所以**没有提示不等于已授权**。
+- 小时级 AI 指标：去掉"恒为 0"/"恒为 null"的无条件说法（哨兵值随服务端版本而异），并修正一条方向写反的过滤指引。
+- 即将下线的四个预算指标（含预算活跃时间均值）已从所有用到它们的 Skill 中移除；"受预算限制"的判断改为依据 `campaignServingStatus_`。
+- 店铺级 TACOS 与 ASIN 粒度 TACOS 分开并各自标注，并写明 ASIN 粒度**只含 SP 和 SD**（SB 没有可归因的 ASIN），不得当作账号广告花费使用。
+- 源仓库里新增了 Skill 检查脚本和指标登记表，并修掉它们查出的冲突。
+- README 与安装说明：21 -> 23 个 Skills，分层改为 **必装（8）/ 可选工具 Skills（3）/ 可选（12）**——此前的计数早已和它标注的表格对不上。
+- `.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json` 和 `.codex-plugin/plugin.json` 由 `v1.4.1` 升到 `v1.4.2`；`skills/manifest.json` 一并跟进。
+
 ## [1.4.1] - 2026-11-26
 
 ### Changed

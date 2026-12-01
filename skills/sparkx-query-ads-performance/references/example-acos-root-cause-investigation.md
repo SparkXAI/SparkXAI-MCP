@@ -15,7 +15,7 @@ Use the same two-call procedure as the Period-over-Period example: identical len
   "dateEnd": "2026-07-12",
   "metrics": ["Spend", "Sales", "ACOS", "Clicks", "CPC", "Conversions", "CVR"],
   "select": ["campaign.campaignId_", "campaign.campaignName_"],
-  "orderBy": [{"field": "ACOS", "direction": "DESC"}],
+  "orderBy": [{"field": "ACOS", "direction": "DESC"}, {"field": "campaign.campaignId_", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "This week's ACOS by campaign to investigate a reported increase"
 }
@@ -29,6 +29,7 @@ Use the same two-call procedure as the Period-over-Period example: identical len
   "dateEnd": "2026-07-05",
   "metrics": ["Spend", "Sales", "ACOS", "Clicks", "CPC", "Conversions", "CVR"],
   "select": ["campaign.campaignId_", "campaign.campaignName_"],
+  "orderBy": [{"field": "ACOS", "direction": "DESC"}, {"field": "campaign.campaignId_", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "Last week's ACOS by campaign for comparison"
 }

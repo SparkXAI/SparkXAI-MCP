@@ -1,0 +1,100 @@
+# 放量优先版 / Growth-aggressive
+#
+# Derived from default-balanced by moving thresholds toward volume. NOT a researched industry
+# benchmark -- see the warning in references/criteria-schema.md. Suits new-product launches,
+# peak-season pushes, and campaigns whose stated job is share capture rather than margin.
+#
+# What changed vs default-balanced, and why:
+#   - tolerance_pp 5 -> 8      : during a push, overshooting target ACOS is expected, not failing
+#   - min_spend    10 -> 5     : small new-product campaigns still need judging
+#   - min_ai_on_days 7 -> 14   : launch-phase data is noisy; wait longer before grading at all
+#   - efficiency delta bands lowered (0.2/0.1 -> 0.15/0.05): efficiency still counts, but any
+#     positive order-vs-spend gap is worth crediting during a push
+#   - growth line: sales_growth alone reaches 良好 -- volume is the objective, and a campaign
+#     that grew sales is doing its job even if ACOS drifted
+#   - personality_stretch 4 stays available (the stretch preconditions in
+#     recommendation-rules.md still gate it)
+#
+# Caution: this standard will grade a spend-heavy, ACOS-drifting account generously. Do not
+# apply it to an account whose stated goal is profit -- it will read as the audit endorsing
+# overspend.
+
+name: growth-aggressive
+label: 放量优先版
+version: "1"
+source: derived
+currency: USD
+
+exclusions:
+  require_ai_on: true
+  min_spend: 5
+  min_ai_on_days: 14
+
+conditions:
+  tolerance_pp: 8
+
+lines:
+  efficiency:
+    order_override: true
+    rules:
+      - score: 5
+        grade: 卓越
+        all: [ai_target_met, "order_spend_delta >= 0.15", "orders_growth_rate > 0"]
+      - score: 4
+        grade: 优秀
+        all: [ai_target_met, "order_spend_delta > 0.05", "order_spend_delta < 0.15"]
+      - score: 3
+        grade: 良好
+        all: [ai_target_met, "order_spend_delta > 0"]
+      - score: 2
+        grade: 一般
+        any: [ai_target_met, "order_spend_delta > 0"]
+      - score: 1
+        grade: 差
+        always: true
+
+  growth:
+    order_override: false
+    rules:
+      - score: 5
+        grade: 卓越
+        all: [sales_growth, ai_target_met, acos_down]
+      - score: 4
+        grade: 优秀
+        all: [sales_growth]
+        any: [ai_target_met, acos_down]
+      - score: 3
+        grade: 良好
+        all: [sales_growth]
+      - score: 2
+        grade: 一般
+        any: [ai_target_met, acos_down]
+      - score: 1
+        grade: 差
+        always: true
+
+recommendations:
+  split_min_campaigns: 8
+  split_acos_spread_pp: 20
+  personality_default: 3
+  personality_stretch: 4
+  review_days_normal: [14, 21]
+  review_days_low_volume: [30, 45]
+  review_orders_floor: 5
+
+  # --- The seven keys below are stance-neutral and therefore identical to default-balanced. ---
+  # They were missing from this template until 2026-11-30. Nothing raised: a missing key reads as
+  # None and silently switches its check off. On a 344-group live account that cost the whole
+  # 分水岭 step (every group read 保留, loss-making ones included), every 评级虚高 warning and
+  # every thin-traffic merge signal. `check_recommendations` now refuses a file that omits them.
+  #
+  # If a stance argument for changing one of these is ever made, make it here in a comment --
+  # `roas_tighten: 1.0` in particular is the break-even line on ad-attributed revenue, not a
+  # preference, and should not move under either stance.
+  roas_stop: 0.5
+  roas_tighten: 1.0
+  target_anchor_ceiling_pp: 100
+  target_slack_max: 1.15
+  thin_min_clicks: 200
+  compare_min_share: 0.25
+  exploration_markers: ["category", "broad", "competitor", "boost", "research", "generic", "探索", "泛词", "类目", "竞品"]

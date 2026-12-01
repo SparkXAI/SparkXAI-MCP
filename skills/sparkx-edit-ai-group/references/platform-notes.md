@@ -138,7 +138,9 @@ assume it always will be.
 
 ## Non-idempotent + 30s timeout
 
-Create and SP/SB save are **non-idempotent** - each call creates/changes state. The
+Create and SP/SB save are **non-idempotent** - each call creates/changes state, and so is an
+**SD edit that changes a value relatively** rather than setting it outright: repeating it
+applies the change again. The
 downstream call can take up to ~30s; on timeout the operation may already have
 applied. **Always verify with a `get_entity_metadata(profileIds=[...],
 entity='aiGroup', userContext='...')` read before retrying** - a blind retry can

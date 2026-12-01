@@ -182,8 +182,9 @@ Default: trailing 30 days ending yesterday (the current store-local day is still
   "factEntity": "asin",
   "dateStart": "{window start}",
   "dateEnd": "{window end}",
-  "select": ["asin.asin_", "asin.asinTitle_", "asin.parent_asin_"],
+  "select": ["profile.profileId_", "asin.asin_", "asin.asinTitle_", "asin.parent_asin_"],
   "metrics": ["Spend", "Sales", "Conversions", "ACOS", "TotalSalesAmount", "OrderCount", "TACOS", "Sessions", "BuyBoxPercentage", "UnavailabilityRate", "CustomerReturns"],
+  "orderBy": [{"field": "profile.profileId_", "direction": "ASC"}, {"field": "asin.asin_", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "Product diagnosis - this period's ASIN performance"
 }
@@ -283,8 +284,9 @@ Either way, fix the call rather than interpreting the result. A portfolio-level 
   "factEntity": "asin",
   "dateStart": "{the Monday 12 complete weeks back}",
   "dateEnd": "{the Sunday of the last complete week}",
-  "select": ["asin.asin_", "toMonday(parseDateTime32BestEffort(date)) as week"],
+  "select": ["profile.profileId_", "asin.asin_", "toMonday(parseDateTime32BestEffort(date)) as week"],
   "metrics": ["TotalSalesAmount", "OrderCount", "Sessions", "Spend"],
+  "orderBy": [{"field": "profile.profileId_", "direction": "ASC"}, {"field": "asin.asin_", "direction": "ASC"}, {"field": "week", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "Product diagnosis - 12-week lifecycle trend"
 }
@@ -321,7 +323,7 @@ Either way, when the list is long: split into chunks for the `in` filter rather 
 
 ### Step 3 · Rank and Segment
 
-**Ranking table**: sort by the requested/default metric (`Spend` unless the user asked for `Sales`/`ACOS` ranking specifically), showing `Spend`/`TotalSalesAmount`/`ACOS`/`TACOS` per ASIN. **Zero-denominator handling — `ACOS` and `TACOS` have different denominators, don't conflate them**: an ASIN with `Sales = 0` (ad-attributed sales) has undefined `ACOS`; an ASIN with `TotalSalesAmount = 0` (total business sales) has undefined `TACOS` — these can differ (e.g. an ASIN can have `Sales = 0` this period while still showing organic `TotalSalesAmount`, or vice versa). Check each independently and report "no ad sales this period" / "no total sales this period" as appropriate, never a fabricated ratio for either. If `TotalSalesAmount` is zero across every row, report that no total sales were returned for the window; do not infer a Seller/Vendor field mismatch or switch metric families solely from that result.
+**Ranking table**: sort by the requested/default metric (`Spend` unless the user asked for `Sales`/`ACOS` ranking specifically), showing `Spend`/`TotalSalesAmount`/`ACOS`/`TACOS` per ASIN. **An ASIN-grain `TACOS` counts SP and SD spend only** - SB has no ASIN to attribute to, so the numerator is short a whole ad type while the denominator still counts every sale. It understates by construction, by roughly the brand's SB share, and is not comparable with a store-level TACOS. Say which grain a TACOS is (`sparkx-query-ads-performance` field reference). **Zero-denominator handling — `ACOS` and `TACOS` have different denominators, don't conflate them**: an ASIN with `Sales = 0` (ad-attributed sales) has undefined `ACOS`; an ASIN with `TotalSalesAmount = 0` (total business sales) has undefined `TACOS` — these can differ (e.g. an ASIN can have `Sales = 0` this period while still showing organic `TotalSalesAmount`, or vice versa). Check each independently and report "no ad sales this period" / "no total sales this period" as appropriate, never a fabricated ratio for either. If `TotalSalesAmount` is zero across every row, report that no total sales were returned for the window; do not infer a Seller/Vendor field mismatch or switch metric families solely from that result.
 
 **Two independent classifications — don't collapse them into one label.** Every product gets a
 **portfolio tier** (how much it matters to *this account's* spend right now) **and** a **lifecycle
@@ -378,8 +380,10 @@ not assigned because no target ACOS was given, and what to supply to get it.
 
 #### Axis B — Lifecycle stage
 
-Product-intrinsic: driven by **total business performance** (`TotalSalesAmount`, `Sessions`)
-over the 12-week series from Step 2f, plus SP advertising age and current stock cover —
+Product-intrinsic: driven by the **weekly `TotalSalesAmount` series** from Step 2f — that
+one series is what the slope and drawdown gates below are computed on — plus SP advertising
+age and current stock cover. `Sessions` enters only the activity count in the Insufficient-data
+row, never the gates. None of it is —
 **not** by ad-attributed orders, and **not** by spend rank. Using ad orders here would be a
 category error: ad orders move when *you* change bids and budgets, so a trend built on them
 measures your campaign management, not the product's life.
@@ -395,6 +399,13 @@ Apply in this order, first match wins.
 | 衰退 Declining | **either** gate pair below hits: the **drift** pair (slope <= **-0.10** **and** drawdown >= **0.25**) **or** the **cliff** test (drawdown >= **0.50**) |
 | 成长 Growth | normalized slope >= **+0.10** |
 | 成熟 Mature | everything else — enough history, neither clearly rising nor clearly falling |
+
+**`Sessions` carries no information on Vendor**, so the activity test above is effectively
+`TotalSalesAmount > 0` there — which is the right answer, not a degraded one. Amazon does
+not report sessions to vendors: the released version answers `0`, `pre` answers `null`, and
+both mean not provided (`sparkx-query-ads-performance` `references/platform-notes.md`). Never read
+that `0` as "no traffic", never put it in a total, and never let it reach the output as a
+finding or a session-based rate.
 
 **Before any of the above, check stock cover.** Step 2d's **d1** pull supplies it for the **whole analysis set**, not only for flagged rows, and **at the grain being classified** — `asinDayAvailability30` under `granularity=asin`/`variant`, `parentAsinDayAvailability30` under `granularity=parentAsin`. When stock cover is **<= 7 days** (or `0`) and the series fell in its last weeks, the collapse is a **stockout, not a lifecycle event**: keep the stage the pre-collapse weeks support, and attach an independent **`stockout`** flag with the days figure. Do not relabel the product Declining for running out of stock - restocking reverses it, and a target-ACOS cut would be the wrong response. A missing availability field means *unknown*, not zero (Vendor profiles and profiles without SP-API authorization omit the whole group) - say the check could not be run.
 

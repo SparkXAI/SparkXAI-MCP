@@ -1,0 +1,95 @@
+# Source standard v1 — SAMPLE / REGRESSION FIXTURE
+#
+# A de-identified port of the real standard the built-in templates were derived from. It exists
+# for two reasons, and neither is "use this on a customer":
+#
+#   1. Regression. The rows in scoring.md's case table were graded by the workbook this standard
+#      came from, so they are the only externally-labelled test data the grading rules have.
+#   2. A worked example of what a converted customer standard looks like structurally.
+#
+# It differs from default-balanced in exactly one place: the growth line here has NO score-4 band
+# (5 -> 3), reproducing the source formula. default-balanced fills that gap. Do not "fix" this file.
+#
+# ⚠️ NOTHING IN THIS DIRECTORY MAY IDENTIFY A CUSTOMER. This skill ships to a public repository.
+# Real customer standards live OUTSIDE the skill package and are passed by path — see
+# references/criteria-schema.md, "Where customer standards live".
+
+name: source-standard-v1
+label: 源标准 v1（样本）
+version: "1"
+source: customer
+
+# A real customer file binds to that customer's profiles. The placeholder below is deliberately
+# not a real id: this sample must never grade a live account.
+applies_to:
+  label: 样本占位，非真实账户
+  profile_ids: ["000000000000000"]
+
+currency: USD
+
+exclusions:
+  require_ai_on: true
+  min_spend: 10
+  min_ai_on_days: 7
+
+conditions:
+  tolerance_pp: 5
+
+lines:
+  efficiency:
+    order_override: true
+    rules:
+      - score: 5
+        grade: 卓越
+        all: [ai_target_met, "order_spend_delta >= 0.2", "orders_growth_rate > 0"]
+      - score: 4
+        grade: 优秀
+        all: [ai_target_met, "order_spend_delta > 0.1", "order_spend_delta < 0.2"]
+      - score: 3
+        grade: 良好
+        all: [ai_target_met, "order_spend_delta > 0"]
+      - score: 2
+        grade: 一般
+        any: [ai_target_met, "order_spend_delta > 0"]
+      - score: 1
+        grade: 差
+        always: true
+
+  growth:
+    order_override: false
+    rules:
+      - score: 5
+        grade: 卓越
+        all: [sales_growth, ai_target_met, acos_down]
+      - score: 3
+        grade: 良好
+        all: [sales_growth]
+        any: [ai_target_met, acos_down]
+      - score: 2
+        grade: 一般
+        any: [sales_growth, acos_down]
+      - score: 1
+        grade: 差
+        always: true
+
+recommendations:
+  split_min_campaigns: 5
+  split_acos_spread_pp: 15
+  personality_default: 3
+  personality_stretch: 4
+  review_days_normal: [14, 21]
+  review_days_low_volume: [30, 45]
+  review_orders_floor: 5
+
+  # The customer's own standard covered grading only; it said nothing about disposition, target
+  # slack, thin traffic or the AI-vs-manual gate. A real customer file would inherit those with
+  # `extends: default-balanced`. This fixture spells them out instead, so that it stays a
+  # self-contained snapshot of one graded account and does not change when a template moves.
+  # They are the default-balanced values, verbatim.
+  roas_stop: 0.5
+  roas_tighten: 1.0
+  target_anchor_ceiling_pp: 100
+  target_slack_max: 1.15
+  thin_min_clicks: 200
+  compare_min_share: 0.25
+  exploration_markers: ["category", "broad", "competitor", "boost", "research", "generic", "探索", "泛词", "类目", "竞品"]

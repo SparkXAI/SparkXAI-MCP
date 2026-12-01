@@ -108,7 +108,7 @@ partial, the conclusion becomes "not found within the coverage we have", and the
 ## 7. Recomputing metrics
 
 - Recompute from period totals: `ACOS = Spend/Sales`, `CPC = Spend/Clicks`, `CVR = ad orders/Clicks`.
-  **TACOS must use `factEntity='asin'`'s `TotalSalesAmount`** — ad sales is not a substitute.
+  **TACOS must use `factEntity='asin'`'s `TotalSalesAmount`** — ad sales is not a substitute. **An ASIN-grain `TACOS` counts SP and SD spend only** - SB has no ASIN to attribute to, so the numerator is short a whole ad type while the denominator still counts every sale. It understates by construction, by roughly the brand's SB share, and is not comparable with a store-level TACOS. Say which grain a TACOS is (`sparkx-query-ads-performance` field reference).
 - **Never average daily percentages.** Label the grain of every figure (period total, daily mean,
   single day, hourly).
 - A zero denominator is "no orders" or "not computable", never `0%` and never infinity. Percentages

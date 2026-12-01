@@ -143,6 +143,7 @@ The calls below are independent and can be issued in parallel. Every call needs 
   "dateEnd": "{weekEnding}",
   "select": ["date"],
   "metrics": ["Impressions", "Clicks", "Spend", "Sales", "Conversions", "ACOS", "ROAS", "CTR", "CVR"],
+  "orderBy": [{"field": "date", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "Weekly report - this week's daily trend"
 }
@@ -160,15 +161,18 @@ No campaign dimension in `select` — just `["date"]` — gives account-level da
   "factEntity": "campaign",
   "dateStart": "{this Monday}",
   "dateEnd": "{weekEnding}",
-  "select": ["campaign.campaignId_", "campaign.campaignName_", "campaign.aiGroupId_"],
+  "select": ["profile.profileId_", "campaign.campaignId_", "campaign.campaignName_", "campaign.aiGroupId_"],
   "metrics": ["Impressions", "Clicks", "Spend", "Sales", "Conversions"],
+  "orderBy": [{"field": "profile.profileId_", "direction": "ASC"}, {"field": "campaign.campaignId_", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "Weekly report - this week's campaign performance for WoW comparison"
 }
 ```
 **`select` must include `campaign.campaignId_`** (not just the name) — Step 5 joins by ID, not name. `campaign.aiGroupId_` tells Step 6 which campaigns sit in a managed group. Response keys drop the prefix and the trailing `_` (`campaign.campaignId_` comes back as `campaignId`) - normalize with `key.rsplit('.', 1)[-1].rstrip('_')` before joining.
 
-**d. Last week, campaign-level** — same shape as c, `dateStart`/`dateEnd` shifted back a week; everything else (`select`/`metrics`/filters) must match c exactly, or the two periods aren't comparable.
+**`orderBy` is not optional here.** A store with more than one page of campaigns pages unsorted without it, so campaigns are repeated or dropped - and a dropped campaign does not merely go missing, Step 5 reads it as launched or stopped. The sort is the pair `profile.profileId_` then `campaign.campaignId_`, both already in `select`, so several stores in one call stay apart; use the same pair when matching the two weeks.
+
+**d. Last week, campaign-level** — same shape as c, `dateStart`/`dateEnd` shifted back a week; everything else (`select`/`metrics`/`orderBy`/filters) must match c exactly, or the two periods aren't comparable.
 
 **e. This week, Top 10 ASINs**
 ```json
@@ -184,6 +188,8 @@ No campaign dimension in `select` — just `["date"]` — gives account-level da
   "userContext": "Weekly report - top 10 ASINs by sales"
 }
 ```
+
+⚠️ **`TACOS` here is an ASIN-grain TACOS: its numerator is SP + SD spend only.** SB has no ASIN to attribute to, so the spend is short a whole ad type while `TotalSalesAmount` still counts every sale. It understates by roughly the brand's SB share and is not comparable with a store-level TACOS or target. Say which grain the figure is, and give the store-level TACOS alongside when the question is about total ad cost. Details and a worked measurement: `sparkx-query-ads-performance` field reference.
 **When `profileIds` spans more than one store, decide which of two different questions you're actually answering — the same call doesn't serve both:**
 
 - **One cross-store blended Top 10** ("top 10 ASINs by sales across all these stores combined"): do **not** add `profile.profileId_` to `select` — same as the single-store call above, `factEntity: asin` with `select: ["asin.asin_", "asin.asinTitle_"]` already aggregates `TotalSalesAmount` across every profile in `profileIds` per ASIN, and `orderBy`+`pageSize:10` gives you the correct blended top 10 directly.
@@ -217,6 +223,7 @@ No `changeBy`: classify `changedBy` client-side into people and machines, and dr
   "dateEnd": "{weekEnding − 7d}",
   "select": ["date"],
   "metrics": ["Impressions", "Clicks", "Spend", "Sales", "Conversions"],
+  "orderBy": [{"field": "date", "direction": "ASC"}],
   "pageSize": 500,
   "userContext": "Weekly report - trailing 4-week average baseline"
 }
@@ -233,15 +240,13 @@ Skip this call entirely when `compareBaseline=wow` (the default) — don't issue
 
 **Total KPIs (8)**: Spend, Sales, ACOS, ROAS, Impressions, Clicks, CTR, CVR
 
-**For each**: this-week value, last-week value, WoW % (`(this week − last week) / last week × 100`; undefined when last week is 0 — see below), direction arrow (↑↓ + color in a rendering context that supports them; in a plain-text-only context — e.g. a CLI that won't reliably render emoji or color — spell it out as "up"/"down"/"flat" instead)
+**For each**: this-week value, last-week value, WoW % (`(this week − last week) / last week × 100`; undefined when last week is 0 — show "N/A (no prior baseline)", never a large number or "+∞%"), direction arrow (↑↓ + color in a rendering context that supports them; in a plain-text-only context — e.g. a CLI that won't reliably render emoji or color — spell it out as "up"/"down"/"flat" instead)
 
 **When `compareBaseline=wow+4w_avg`**: additionally include the trailing-4-week **weekly** average from Step 2g and a `vs. 4-week avg` % computed the same way as WoW (`(this week − 4-week avg) / 4-week avg × 100`, same zero-denominator handling). Per Step 2g: the 5 base metrics use 28-day sum ÷ 4 (**not** ÷ 28, which would be a daily figure not comparable to this week's 7-day total); the ratio metrics (`ACOS`/`ROAS`/`CTR`/`CVR`) are **not** divided by anything directly — they're recomputed from those summed base metrics via their standard formulas. Add the baseline as a third column alongside This Week / Last Week in both output templates below — don't compute this baseline without displaying it, and don't display the column without actually computing it.
 
 **Ratio-metric display rule** (same rule shared across the three base skills): confirmed percentage metrics such as `ACOS`, `CTR`, `CVR`, `TACOS`, and the derived `*Rate` metrics explicitly listed in Platform Notes are pre-scaled ×100 (the tool returns `17.61` meaning 17.61%) — **append `%` directly, do not multiply/divide by 100 again**. Do not infer an unlisted field's scale from its name alone; `ROAS`/`CPC`/`CPA` are not percentages, they're plain ratios/unit-costs — no `%`.
 
-**"Significant change" thresholds** (used for the initial screen in Step 5's Top Changes section — not the final sort criterion, which still follows Step 5's full procedure):
-- Spend WoW absolute value ≥ 20%
-- ACOS WoW absolute value ≥ 15%
+**Top Changes candidates** (Step 5): there is no percentage pre-screen - every campaign that passes the floor below is a candidate, and Step 5's ranking decides what makes the lists. Tested on 16 accounts in 2026-11, any fixed spend or ACOS % cut still flagged 33-86% of campaigns in accounts whose campaigns move unevenly, so it filtered nothing. Page both weeks' campaign pulls sorted on the campaign ID (platform-notes, Pagination) - unsorted pages overlap and silently drop campaigns.
 - Last week's spend < 5% of last week's average spend → treat as too small to matter; apply Step 5's denominator floor to filter this out, so tiny-base noise doesn't get reported as a "spike"
 
 ### Step 4 · Identify Anomalies
@@ -261,7 +266,7 @@ If neither part turns up anything notable, write "no significant anomalies this 
 
 **Must follow** [sparkx-query-ads-performance's Period-over-Period and Top Movers example](../sparkx-query-ads-performance/references/example-period-comparison-top-movers.md) in full — don't simplify by intuition. This is the section most prone to error and most likely to be challenged by a customer:
 
-1. **Join by `campaign.campaignId_`, never by name** — names can be duplicated or renamed between periods.
+1. **Join by `campaign.campaignId_`, never by name** — names can be duplicated or renamed between periods. With several stores in one report, join on `profile.profileId_` + `campaign.campaignId_` and keep the same pair through Step 2's sort, so the store dimension cannot be dropped between pulling and matching.
 2. **Bucket into three groups before ranking**: new this week (present in Period A only), disappeared (present in Period B only — don't show these as unlabeled zeros), and normal comparisons (present in both). New/disappeared entities have no valid `% change` (division by zero) — don't force them into a percentage leaderboard.
 3. **Spend increase Top5**: sort by absolute spend change, floor the population by `max(this week's spend, last week's spend)` — not just this week's value alone — so a campaign that shrank from big to small isn't missed just because its *current* number looks small.
 4. **ACOS worsening Top5**: ACOS increase magnitude × spend weight; each period's ACOS is requested/computed independently — never average the two periods' ACOS before computing the change. **If either period's `Sales = 0` for a campaign, its ACOS is undefined for that period** — exclude it from this ranking rather than computing against a zero denominator; a campaign with zero Sales and nonzero Spend belongs in the high-spend/zero-orders anomaly (Step 4) instead, not the ACOS worsening list.
@@ -440,7 +445,7 @@ Follows the shared error envelope used by all three underlying tools (`isError`/
 | `effectiveProfileIds` doesn't match the requested `profileIds` | Explain that the actual scope differs from expected — check the token's authorized scope first, don't just treat it as "this store has no data" |
 | A time window is genuinely missing data (not an error) | State clearly "data for X-Y is missing," and still produce the report with what's available |
 | `get_operation_log` returns `truncated: true` | Follow its "Getting a Complete Count" procedure (split into sub-windows) rather than treating one page as the full queried window; note in the report that the change history for the queried window is incomplete (counts are lower bounds) |
-| All KPIs show WoW change < 5% | Change the one-line summary to "stable week, no significant swings"; merge the Top Changes section into a brief note |
+| All KPIs show WoW change < 10% (measured 2026-11: at < 5% no account-week ever qualified) | Change the one-line summary to "stable week, no significant swings"; merge the Top Changes section into a brief note |
 
 ## Not Covered by This Skill
 

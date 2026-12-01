@@ -1,6 +1,33 @@
 <!-- Split out of SKILL.md; the entry point keeps a one-line pointer plus the guards that fail silently. Content has been edited since the split - do not assume it still matches any older copy of SKILL.md. -->
 
-# `entity: campaign` - budget usage arrives only when you ask for it
+# `entity: campaign` - budget usage
+
+Campaign rows carry budget usage in two layers: eight **flat fields on every row** (current and yesterday-closing, no parameters), and a nested **`budgetUsage` object** that arrives only when you pass the two dates.
+
+## Flat fields - on every row, no parameters
+
+Eight read-only fields returned with every `entity: campaign` row (SP, SB and SD), from the same Amazon Marketing Stream data and the same calculation as the current values inside `budgetUsage`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| currentBudgetUsagePercentage | number / null | Latest budget used, `72.5` = 72.5%, two decimals. **Can exceed 100** - report Amazon's value as is |
+| remainingBudget | number / null | `budget × (1 - usage%)`, never below 0, row currency. For a `daily` budget it is what is left today; for a `lifetime` budget it is what is left for the whole budget's life - read `budgetType` |
+| budget | number / null | The budget Amazon recorded with the latest usage update. **Not `dailyBudget`** - it is the same figure as `budgetUsage.budgetSnapshot` under another name |
+| usageUpdatedTime | string / null | `YYYY-MM-DD HH:mm` in the store's timezone. Moves only per ~5% of budget consumed, so quote it with the percentage |
+| eodBudgetUsagePercentage | number / null | Budget used at the end of **yesterday**: the last record up to 23:59:59 of the previous day in the store's timezone |
+| eodRemainingBudget | number / null | `max(eodBudget × (1 - eod usage%), 0)`, two decimals, row currency |
+| eodBudget | number / null | The budget recorded with that closing record - a historical figure, not today's budget |
+| eodUsageUpdatedTime | string / null | Time of the record the closing values were read from, store timezone; may be earlier than 23:59 |
+
+- **`null` is unavailable - never 0% and never "in budget".** Causes: no Amazon Marketing Stream record, store timezone unavailable, or a failed calculation. A calculation failure is only logged downstream; the rest of the row and the response are unaffected, so a null cannot tell you which cause it was.
+- **Archived campaigns: all eight are null.** The downstream service may still return values for archived campaigns, but this tool nulls all eight (the current four and the four `eod*`) to match the platform, which shows `--` for them; `meta.hint` says how many rows were nulled. Report archived rows as unavailable.
+- **Read-only: not filterable, not sortable.** Any of the eight (or `budgetUsage` and its sub-fields) in `filters` is rejected with `Filter field '<x>' is part of the enriched budgetUsage output and cannot be filtered or sorted ...`; in `orderBy` they are simply not in the campaign sortable list. Select them and evaluate the returned rows instead.
+- **`eod*` is yesterday's closing state.** A campaign that closed yesterday at 100% may have been reset at today's local midnight (daily budgets restart at 0%). Never present `eod*` as today's usage.
+- **The flat fields name no timezone.** Times are in the store's own timezone. To quote the zone, pass the dates and read `budgetUsage.timezone`.
+- **Which to use.** "How much is left / used right now" and "where did it close yesterday" -> the flat fields. "Is it capped, since when, for how long" -> the nested `budgetUsage`, whose `budgetStatus`, `lastOutOfBudgetTime` and in/out-of-budget minutes have no flat equivalent.
+- The flat fields are ordinary row keys: with `select`, list the ones you want.
+
+## The nested `budgetUsage` object - only when you ask for it
 
 Pass `budgetUsageDateStart` and `budgetUsageDateEnd` (`YYYY-MM-DD`, both or neither) and every
 campaign row gets a `budgetUsage` object, sourced from Amazon Marketing Stream. Use it for "is
@@ -130,6 +157,9 @@ absent and nothing is looked up - do not pass them for ordinary campaign lookups
   campaign sortable whitelist, so you get the ordinary `Unsupported orderBy field for campaign.
   Supported fields: [...]`, whose list will not mention them. Rank and threshold on the
   returned rows instead.
+- **A `select` that names none of the eight flat fields cancels them as well.** On
+  `entity: campaign` a non-empty `select` with no flat budget field in it skips the budget-usage
+  lookup, so the eight are simply absent - not null, absent. Omit `select`, or name what you need.
 - **A `select` that omits `budgetUsage` silently cancels the lookup.** The dates are still
   validated (a bad range still errors), but no downstream call is made, no `budgetUsage` key
   appears and `meta.hint` says nothing about it. If you pass `select` at all, `"budgetUsage"`

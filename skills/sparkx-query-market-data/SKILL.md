@@ -5,8 +5,11 @@ description: >-
   get_market_search_perf, or Sponsored Ads brand peer benchmarks (P25 / P50 / P75) via
   get_peer_benchmark. Use for named-term search volume and share, competitor click candidates,
   or whether ACOS / ROAS differs from peers. SQP is weekly; benchmarks are weekly or monthly.
-  One authorized store per call. This skill evaluates supplied terms; it cannot discover
-  unnamed market terms. For the store's own ad metrics use sparkx-query-ads-performance;
+  One authorized store per call. Use when the user asks for a single figure, such as
+  "这个词搜索量多大", "上周的购买份额是多少",
+  "同行 ROAS 中位数是多少", "这个词是谁在点".
+  This skill evaluates supplied terms; it cannot discover unnamed market terms -
+  必须点名词或类目，不能自己找词。 For the store's own ad metrics use sparkx-query-ads-performance;
   for campaign settings use sparkx-query-entity-metadata.
   For targeted SQP diagnosis use sparkx-sqp-insight;
   for performance and peer ranges in a specified category use sparkx-category-scorecard.

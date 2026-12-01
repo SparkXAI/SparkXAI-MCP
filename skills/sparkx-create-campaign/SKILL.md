@@ -369,6 +369,22 @@ Step 9 matters more than usual here: success means the objects were created **lo
 `create_sp_sb_campaign` returns only campaign ids; `create_sp_ad_group` returns per-item
 results, but neither response proves Amazon synchronization or delivery.
 
+After `create_sp_sb_campaign` or `create_sd_campaign`, wait a short while (a large batch can
+take several minutes) and read the campaigns back with
+`get_entity_metadata(profileIds=[<request.profileId>], entity='campaign',
+userContext='Verify Amazon campaign sync after creation', filters={"campaignId": {"in": <result.campaignIds>}},
+select=["campaignId","campaignName","syncStatus","syncDesc"])`. Use these exact field names
+`syncStatus` and `syncDesc` in `select` and when reading the returned rows. `syncStatus` is `0` while the
+push to Amazon is running, `1` once the campaign exists on Amazon, and `2` if the sync failed.
+Report the count per `syncStatus` and use `syncDesc` to explain failures. An explicit Amazon rejection
+confirms the campaign was rejected. A timeout or response parsing error leaves the Amazon result
+unconfirmed. Verify the outcome before recreating the campaign.
+
+Amazon allows an advertiser account at most 10,000 non-archived campaigns, counted across all
+marketplaces and ad types. Past that, Amazon rejects the rest with `number of non archived
+campaigns exceeds the limit per advertiser`. Do not retry: tell the user to archive campaigns
+they no longer use, or to ask Amazon to raise the limit.
+
 ## Confirm before creating
 
 Show, in the user's own terms: whether this creates a campaign or adds ad groups to an

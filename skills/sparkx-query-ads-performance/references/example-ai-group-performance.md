@@ -31,5 +31,5 @@
 ```
 
 Notes:
-- `aiGroup.aiStatus_: 1` means the AI managed group is currently running (`0` = not started, `2` = paused).
+- `aiGroup.aiStatus_: 1` means the AI managed group is currently running (`0` = AI never turned on, `2` = AI turned off).
 - `AISpend`/`AISales`/`AIACOS` are AI-attributed variants of the base metrics, only meaningful on `campaign`.

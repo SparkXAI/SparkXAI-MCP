@@ -31,7 +31,7 @@ retry.
 | `profileId` | Prefer one authorized positive 64-bit JSON integer, e.g. `123`. Arrays such as `[123]` and `[123,123]` are accepted after deduplication. Empty arrays, distinct IDs, strings and objects are rejected. |
 | `userContext` | Original user request and reason for the query, 1–100 characters |
 | `dateStart` / `dateEnd` | At most 90 days; expanded to covering periods |
-| `timeUnit` | `WEEK` (default, Sunday-Saturday) or `MONTH` |
+| `timeUnit` | `WEEK` (default, Sunday-Saturday) or `MONTH`. **Coverage differs between the two** - see "An empty result is not 'no peers'" below |
 | `metrics` | Default `ctr,cpc,cpm,roas,acos`. Also ROAS variants, purchase and add-to-cart rates, cost-per-purchase variants, detail-page-view rate and more |
 | `brandIds` | Omit for all brands in the profile |
 | `categoryIds` | Omit to let each peer group pick its categories from its latest period with default nodes in the window, then return those categories across the whole window |
@@ -50,6 +50,24 @@ Read `data.rows` on each page. While `meta.hasNextPage` is true, repeat the requ
 `page` increased by one. Stop when it is false, even if the page is full. `data.rowCount` and
 `data.returnedCategoryCount` describe the current page. For a count of distinct categories
 across pages, deduplicate the returned `browseCategoryId` values.
+
+## An empty result is not "no peers"
+
+Weekly and monthly rows are populated independently, so one `timeUnit` can return nothing
+while the other returns a full set for the same profile, filters and dates. Measured on one
+account: `MONTH` returned **0 rows** where the otherwise identical `WEEK` query returned
+**52**, with no error either way.
+
+**When the first page comes back empty, the response's hint says which `timeUnit` was empty
+and suggests querying the other one. Read it and relay it.** Say the benchmark returned no
+rows for that period and that the other period may still have data; name the `timeUnit`, the
+dates and the filters used. Never write "this brand has no peers", "peers have no data for
+this category", or any statement about the market, and never turn an empty monthly result
+into a finding. It is a coverage gap in that one period, not evidence about the brand.
+
+Do not infer *why* a period is empty or when it will fill. `pulledAt` is the pull time, not a
+refresh schedule. If the user needs the other period, run the separate query rather than
+describing what the missing one would have shown.
 
 ## Reading the values
 

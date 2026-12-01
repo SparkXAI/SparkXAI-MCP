@@ -29,7 +29,7 @@ For a sampled search-term list, the documented `get_ads_perf` request is:
 Replace sample dates and identifier. Omitting `select` returns totals, not term rows.
 The base search-term contract documents `query_`, not `searchTerm.query_`. Use the
 actual returned key; do not assume the `p.query_` spelling works across deployments.
-Omit `queryType` for mixed coverage. Treat a value matching `^B[A-Z0-9]{9}$`
+Omit `queryType` for mixed coverage. Treat a value matching `^b0[0-9a-z]{8}$`
 (case-insensitive) as an ASIN candidate, not proof of a product-page placement. Set
 ambiguous identifiers aside from default text discovery. If the distinction matters,
 read `matchType_` for the candidate: `SUBSTITUTES` and `COMPLEMENTS` are documented
@@ -87,6 +87,27 @@ own-product detail. Keep requests small; narrow a truncated response rather than
   a denominator shape (purchases over clicks) and can be compared with the market directly.
 - Report permission errors as access gaps. An empty eligible pull does not confirm whether
   the tenant is onboarded. Never turn null counts or low-sample rates into zero or a verdict.
+- **Read `notes` on every pull, not only an empty one.** A Seller profile whose SP-API
+  authorization is missing or expired is not supported, but the call still succeeds and
+  **still returns whatever rows are already stored for that store**, which the note itself
+  calls historical or possibly incomplete. So rows coming back is not evidence the store is
+  supported. When that note is present: say the data is not supported for this store, treat
+  any rows as background only, and tell the user to authorize SP-API or pick another store.
+- **A missing note is not an authorized store.** The SP-API note is written for exactly two
+  states, missing authorization and expired authorization. Everything else is silent: a tenant
+  not onboarded for this data has no note of its own, and the authorization lookup itself runs
+  on a short timeout - when it does not answer in time the status is `UNKNOWN`, and `UNKNOWN`
+  writes no note either. So an unexplained empty pull means the reason is unknown: record it as
+  "SQP access / onboarding status to confirm", not as a store that needs re-authorizing. (The
+  response carries plenty of other notes - missing weeks, truncation, ABA coverage, low sample -
+  and those still have to be read.) Either way, do **not** suggest a different search term, a
+  wider date range or more ASINs, and do not report it as no market demand.
+- **The note splits by what you asked for.** A store-level pull ends with "Returned store data
+  may be historical or incomplete" - that is the case above. A **market-only** pull ends with
+  "Any returned rows are cross-store market data. Explain the store's authorization separately
+  from market data coverage": there the rows come from the cross-store market table, not from
+  this store's stored data, and they stay usable. Do not carry the store's authorization problem
+  onto them.
 
 For detailed parameter rules, use the sparkx-query-market-data and sparkx-query-ads-performance
 Skills by name when they are installed. The scoped workflows above do not require fetching
