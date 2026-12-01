@@ -14,7 +14,7 @@ description: >-
   For targeted SQP diagnosis use sparkx-sqp-insight;
   for performance and peer ranges in a specified category use sparkx-category-scorecard.
 metadata:
-  version: 1.0.1
+  version: 1.0.2
 ---
 
 # Query Market and Peer Data

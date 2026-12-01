@@ -13,7 +13,7 @@ description: >-
   sparkx-weekly-ads-report / sparkx-monthly-ads-report), or an SQP audit of share and conversion
   against the market (use sparkx-sqp-insight).
 metadata:
-  version: 1.2.5
+  version: 1.2.6
 ---
 
 # Product Diagnosis

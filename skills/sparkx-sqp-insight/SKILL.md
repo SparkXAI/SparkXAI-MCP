@@ -9,7 +9,7 @@ description: >-
   "订单丢在哪一步", "品牌词和通用词差多少", "新品起量了吗".
   Read-only, no execution or budget plan - 只给诊断，不出改动清单。
 metadata:
-  version: 1.0.2
+  version: 1.0.3
 ---
 
 # SQP Insight

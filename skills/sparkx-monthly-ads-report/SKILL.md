@@ -10,7 +10,7 @@ description: >-
   quarterly/QBR-level strategic review (use quarterly-ads-report, not yet built).
   For a specified category's performance and peer comparison use sparkx-category-scorecard.
 metadata:
-  version: 1.2.4
+  version: 1.2.5
 ---
 
 # Monthly Ads Report

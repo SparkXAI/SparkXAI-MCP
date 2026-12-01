@@ -13,7 +13,7 @@ description: >-
   It is not for editing existing objects (use sparkx-edit-ads), for AI managed groups (use sparkx-create-ai-group), or
   for reading data (use sparkx-query-ads-performance / sparkx-query-entity-metadata).
 metadata:
-  version: 1.2.0
+  version: 1.2.1
 ---
 
 # Create campaigns, ad groups and portfolios

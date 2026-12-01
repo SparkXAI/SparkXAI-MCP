@@ -13,7 +13,7 @@ description: >-
   user asks for after the bid audit), or edits with no promo behind them (use sparkx-edit-ads /
   sparkx-edit-ai-group).
 metadata:
-  version: 1.1.0
+  version: 1.1.1
 ---
 
 # Promo Reset (大促调整复位)

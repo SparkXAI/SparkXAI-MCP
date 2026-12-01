@@ -9,7 +9,7 @@ description: >-
   Read-only; no whole-store category ranking, budget allocation, or advertising edit -
   不出预算清单，也不改账户。
 metadata:
-  version: 1.0.2
+  version: 1.0.3
 ---
 
 # Category Scorecard
