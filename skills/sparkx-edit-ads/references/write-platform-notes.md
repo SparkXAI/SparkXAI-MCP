@@ -33,6 +33,12 @@ for ad editing. Tell the user they need to re-authorize with the ad-editing perm
 through another tool.** A permission the user has not granted is not an obstacle to route
 around.
 
+You can see this coming: `get_user_authorized_context` returns `capabilities`, the tools **this
+connection can actually see**. `batch_update_ads` missing from that list means the same thing as
+`scope_missing` — say it is unavailable here rather than calling it to find out. (That response's
+`intentRoutes` entries are templates with `<...>` placeholders, not calls to submit as they are —
+unlike `meta.actions`.)
+
 ## profileIds is all-or-nothing
 
 This tool **rejects the whole batch** if `request.profileIds` contains anything unauthorized
@@ -165,6 +171,58 @@ After any write, re-read the entities with `get_entity_metadata` and confirm the
 the values you intended. This is mandatory for anything irreversible, anything bid- or
 budget-related, and anything that returned `ambiguous_write` or `timeout`.
 
+**On a successful write the response hands you that call.** `meta.actions` carries one
+`{"rel": "readBack", "tool": "get_entity_metadata", "arguments": {...}}` entry whose `arguments`
+are complete - submit them as they are instead of assembling the query. It is a read, so it needs
+no confirmation of its own, and it never writes.
+
+| | `readBack` |
+|---|---|
+| `create`, `copy`, `createFromKeywordList` | **no** - the new ids are not returned, so there is nothing to read back; find what you created yourself |
+| every other action, on all eight entities in the route table (`campaign`, `adGroup`, `keyword`, `target`, `productAd`, `negativeKeyword`, `negativeTarget`, `portfolio`) | yes |
+| Phase 1 of a two-phase route - the preview | **no**; it appears on the Phase 2 execution |
+| any failed call, `ambiguous_write` included | **no** - those are error envelopes. That is exactly when the read is yours to build |
+| `partial_failure` | **yes** - it is a success envelope, and this is the shortest way to find out which items actually landed |
+
+Two routes read back something other than what you wrote: `campaign` + `updatePlacementBid`
+goes to `entity: "placement"` filtered by `campaignId`, not to the campaign; and on
+`updateBudget` the action's own `reason` warns that the saved budget can differ from the
+projected value - reconcile against what comes back, never against what the preview projected.
+
+⚠️ **Following the action is not the same as verifying the value.** Its `select` carries the id
+field, the state field and the fields the action changed — but for two routes there is no such
+field in it, so the rows come back with the id and the state and nothing else:
+
+| Route | What its `readBack` proves | Where the value actually lives |
+|---|---|---|
+| `campaign` + `updateBusinessPlacementBid` | only that the campaign exists, and its state | `get_entity_metadata(entity="placement")`, the campaign's `placement="siteAmazonBusiness"` row — `multiplier` is the percentage. A missing row or null multiplier leaves it unknown |
+| `campaign` + `updateOffAmazonStrategy` | the same | `select: ["campaignId", "profileId", "offAmazonBudgetControlStrategy"]` on `campaign` — an empty or missing value is evidence of neither option |
+
+**Until that second read agrees, do not report the value as verified**; say the write was accepted
+and the setting is unconfirmed. `updateStatus` and `archive` also add no field, but there the state
+*is* what changed, so for those the action is enough. The general rule: if the fields that came
+back do not include what you set, you have not verified anything — go and read it.
+
+⚠️ **One `readBack` is one page, not the whole batch.** It carries no `page`, and its `pageSize` is
+`min(number of ids, 500)` — a fixed `500` on `updatePlacementBid`. So:
+
+- **A batch over 500 ids is truncated at the first page.** The response says so with
+  `meta.hasNextPage`, and carries a `next` action; follow it until `hasNextPage` is false.
+- **`updatePlacementBid` can overflow well below 500 campaigns.** The read is filtered by
+  `campaignId` but returns **placement rows**, and one campaign has up to four — a couple of
+  hundred campaigns is already more than 500 rows. Worse, **`placement` cannot be sorted at all**
+  (`placement does not support orderBy; omit sorting and do not infer Top N from its page order`),
+  so its page order is not stable and paging through it is not a reliable way to see every row.
+  **Split the verification by campaign id instead** — around 100 campaigns per read keeps each
+  batch inside one page — rather than leaning on `next` to eventually cover the batch.
+- **Reconcile per item, not per page.** Tick off each id you sent (and for placements, each
+  `campaignId` × `placement` pair) against the rows you actually received. Anything you never saw
+  is **unconfirmed** — list it as such. A row count that looks plausible is not a check, and
+  "no contradicting row" is not evidence that a change landed.
+
+Following the action does not relax anything below: the mirror can still trail, and a
+disagreement still means what this section says it means.
+
 ⚠️ **A read-back that disagrees is not automatically a failed write.** The metadata mirror can
 trail Amazon by **20 minutes or more**, so an immediate re-read may still show the old value for a
 write that landed. Never re-send on that basis. Retry the read a couple of times with a short
@@ -183,6 +241,7 @@ in between. Report it as a conflicting write and stop; do not re-send.
 When reconciling a budget change, remember that the confirmation preview's `currentBudget`
 is the campaign's **`dailyBudget`** - see [`confirmation.md`](confirmation.md).
 
+<!-- shared:naming-in-answers -->
 ## Naming things in your answer: names first, Amazon ids when asked
 
 Users think in names, not numbers. An internal id is this platform's own primary key - it
@@ -234,3 +293,4 @@ to objects they cannot identify.
 `select` is a **strict projection**: ask for ids only and no name comes back. Whenever a
 result will be shown to a user, put the name field in `select` as well - or omit `select`
 entirely and take the full row.
+<!-- /shared:naming-in-answers -->

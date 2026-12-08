@@ -13,7 +13,7 @@ description: >-
   those uses sparkx-create-ai-group / sparkx-edit-ai-group / sparkx-delete-ai-group. Not for
   reading data (use sparkx-query-ads-performance / sparkx-query-entity-metadata).
 metadata:
-  version: 1.3.1
+  version: 1.3.2
 ---
 
 # Edit Ads
@@ -25,9 +25,22 @@ Use the exact camelCase `budget.type` and `bid.type` values from the tool schema
 compatibility; use camelCase when constructing new requests.
 `entity` + `action` select a route from the [route matrix](references/route-matrix.md).
 
-Read [`references/platform-notes.md`](references/platform-notes.md) once first - scope,
+Read [`references/write-platform-notes.md`](references/write-platform-notes.md) once first - scope,
 the response envelope, the full `errorType` list, rate limits, and how to tell
 "it failed" from **"we do not know whether it applied"**.
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## Adding words from a keyword list
 
@@ -211,7 +224,7 @@ before building the request.
    built, then call again with request.confirmToken added and everything else unchanged.
    By default, show the preview and get a real yes before that second call. If the user
    has waived confirmation, announce and proceed - but never skip the verify.
-7. Read the result as three-state (see platform-notes.md), then
+7. Read the result as three-state (see write-platform-notes.md), then
 8. get_entity_metadata again and confirm the fields actually moved.
 ```
 
@@ -242,7 +255,7 @@ cannot get wrong:
   names first (`get_entity_metadata`, selecting `campaignName` alongside the id) and present
   `Summer Tent SP - Exact (ID: ...)`. When an id is wanted in the answer, it is the
   **Amazon** one (`amazonCampaignId`); the internal id stays inside the request. Full
-  convention: [`references/platform-notes.md`](references/platform-notes.md) -> "Naming
+  convention: [`references/write-platform-notes.md`](references/write-platform-notes.md) -> "Naming
   things in your answer".
 - A null field in the preview means the lookup failed or matched nothing - **not** "the
   value is empty". Never present it as fact. `campaign + updateStatus` previews always show
@@ -503,8 +516,14 @@ Amazon Ads knowledge, because the platform's behaviour here is what matters:
 
 ## After the write
 
-The envelope is not proof. Read [`references/platform-notes.md`](references/platform-notes.md)
+The envelope is not proof. Read [`references/write-platform-notes.md`](references/write-platform-notes.md)
 for the three-state result rules, then re-read the entities with `get_entity_metadata`.
+
+**The response hands you that read-back call.** On a successful write, `meta.actions` carries a
+`readBack` entry - a complete `get_entity_metadata` call you submit as it is, rather than building
+the query yourself. Which routes produce one, which do not, and the two that read back something
+other than what you wrote are in
+[`references/write-platform-notes.md`](references/write-platform-notes.md).
 
 **`ambiguous_write` means the state is unknown, not that it failed.** Downstream returned
 success but the row count or ids did not line up, or the call timed out. **Do not retry** -
@@ -514,7 +533,7 @@ read the entities back first and tell the user what you found.
 
 | File | Read it when |
 |---|---|
-| [`references/platform-notes.md`](references/platform-notes.md) | Always, first. Scope, envelope, `errorType`, rate limits, three-state results |
+| [`references/write-platform-notes.md`](references/write-platform-notes.md) | Always, first. Scope, envelope, `errorType`, rate limits, three-state results |
 | [`references/route-matrix.md`](references/route-matrix.md) | Building any request - which array name, which ad types, which routes confirm |
 | [`references/id-and-identity.md`](references/id-and-identity.md) | Always, before the first write. Internal ids, discriminator fields, metadata gotchas |
 | [`references/confirmation.md`](references/confirmation.md) | Any of the 12 confirmation routes |

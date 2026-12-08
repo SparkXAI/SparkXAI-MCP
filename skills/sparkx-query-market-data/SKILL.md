@@ -2,7 +2,8 @@
 name: sparkx-query-market-data
 description: >-
   Query Amazon SQP / ABA market search-term demand, own-store share and top-3 clicked ASINs via
-  get_market_search_perf, or Sponsored Ads brand peer benchmarks (P25 / P50 / P75) via
+  get_market_search_perf, ABA rank and top-3 clicked ASINs of named terms without SQP access via
+  get_aba_search_term_rank, or Sponsored Ads brand peer benchmarks (P25 / P50 / P75) via
   get_peer_benchmark. Use for named-term search volume and share, competitor click candidates,
   or whether ACOS / ROAS differs from peers. SQP is weekly; benchmarks are weekly or monthly.
   One authorized store per call. Use when the user asks for a single figure, such as
@@ -14,42 +15,62 @@ description: >-
   For targeted SQP diagnosis use sparkx-sqp-insight;
   for performance and peer ranges in a specified category use sparkx-category-scorecard.
 metadata:
-  version: 1.0.2
+  version: 1.0.5
 ---
 
 # Query Market and Peer Data
 
-Two read tools answering two different questions. Both are **single-store and outside your own
-ad data** - neither joins to campaigns, and **neither has a daily grain**.
-`get_market_search_perf` is weekly only; `get_peer_benchmark` takes `WEEK` (default) or
-`MONTH`.
+Three read tools answering two kinds of questions. All are **single-store and outside your own
+ad data** - none joins to campaigns, and **none has a daily grain**.
+`get_market_search_perf` and `get_aba_search_term_rank` are weekly only; `get_peer_benchmark`
+takes `WEEK` (default) or `MONTH`.
 
 | Tool | Answers | Reference |
 |---|---|---|
 | `get_market_search_perf` | How big is the demand for a term, how much of it do we get, who else is taking it | [`references/sqp-aba.md`](references/sqp-aba.md) |
+| `get_aba_search_term_rank` | What is the ABA rank of named terms and which three ASINs get the clicks, without SQP permission or for a Vendor profile | [`references/sqp-aba.md`](references/sqp-aba.md), "ABA without SQP" |
 | `get_peer_benchmark` | Are our numbers good or bad compared with similar brands | [`references/peer-benchmark.md`](references/peer-benchmark.md) |
 
-Call `get_user_authorized_context` first. Both tools take **exactly one** authorized profile.
+Call `get_user_authorized_context` first. All three tools take **exactly one** authorized profile. Its response also lists `capabilities` - the tools **this connection can actually see**; a tool missing from that list is unavailable here, so say so instead of calling it and relaying the error. Its `intentRoutes` entries are templates with `<...>` placeholders, not calls to submit as they are - unlike `meta.actions`.
 For Benchmark, pass `profileId` as a positive JSON integer. An array is accepted when every entry
 is that same authorized ID. Start at `page: 1` with `pageSize` from 1 to 10,000 (default 1,000).
 While `meta.hasNextPage` is true, increment only `page` to read the remaining rows.
 
-**The two tools sit behind two different permissions, and neither is the ads-performance one.**
-A token that reads ad performance cannot necessarily read either of these, so a failure here is
-an authorization gap, not a bad query - name the missing one instead of retrying:
+**`get_market_search_perf` and `get_peer_benchmark` sit behind their own permissions, and
+neither is the ads-performance one.** A token that reads ad performance cannot necessarily read
+either of these, so a failure here is an authorization gap, not a bad query - name the missing
+one instead of retrying. `get_aba_search_term_rank` is the exception: it uses the
+ads-performance scope and has no menu permission.
 
 | Tool | Token scope | Menu permission |
 |---|---|---|
 | `get_market_search_perf` | `sqp:read` | `MCP_tool_SQP_ABA` |
+| `get_aba_search_term_rank` | `amazon_sa_performance_data:read` | none |
 | `get_peer_benchmark` | `benchmark:read` | `MCP_tool_benchmark` |
 
-Each scope unlocks only its own tool, and a token issued before these scopes existed has
-neither - it has to be re-authorized.
+Each of the `sqp:read` and `benchmark:read` scopes unlocks only its own tool, and a token issued
+before these scopes existed has neither - it has to be re-authorized.
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## Pick the tool from the question, not from the data source
 
 - "How many people search X" / "what share do we have" / "which terms should we add" /
   "who is taking the clicks" -> `get_market_search_perf`
+- "What is the ABA rank of these terms" / "which ASINs get the clicks on this term", and the
+  user has no SQP permission, the profile is a Vendor profile, or the terms are not in the
+  store's SQP rows -> `get_aba_search_term_rank`
 - "Is 30% ACOS high" / "what target should I set" / "how do we compare with the industry" /
   "did peers move too" -> `get_peer_benchmark`
 - "Why did spend drop" -> usually **both**: the account tells you what changed, the market
@@ -67,9 +88,14 @@ one you asked for; `get_peer_benchmark` expands the dates to covering periods th
 weeks or months depending on `timeUnit`. Say the actual window in the answer. Requested span is
 at most 90 days on both.
 
-**Market search data covers Seller profiles in US, CA, UK, DE, FR, IT, ES and JP only.**
-Anywhere else, or a Vendor profile, has no SQP / ABA data at all - that is a coverage gap, not
-a finding about the store. **Coverage also depends on the tenant being onboarded for this data**:
+**`get_market_search_perf` covers Seller profiles in US, CA, UK, DE, FR, IT, ES and JP only.**
+Anywhere else, or a Vendor profile, has no SQP / ABA data from this tool - that is a coverage
+gap, not a finding about the store. A Seller profile without a valid SP-API authorization
+(not authorized, or expired) is also not supported by this tool: the first note says so, so
+tell the user to authorize SP-API or pick another store instead of suggesting a different term
+or date range. `get_aba_search_term_rank` covers the same eight marketplaces, accepts Seller
+and Vendor profiles and needs no SP-API authorization, so use it when only ABA rank is needed.
+**Coverage also depends on the tenant being onboarded for this data**:
 a Seller profile in a covered marketplace with ad spend can still return zero rows. An empty
 result on its own does not prove which of the two it is - the weeks, the terms or the ASINs asked
 for can also come back empty - so report it as "no data returned; tenant onboarding status to be
@@ -78,7 +104,10 @@ demand" (`references/sqp-aba.md`, "Coverage limits").
 
 **ABA columns come only from weekly `marketSearchQuery` rows.** `marketAsinQuery` carries none,
 and neither does any aggregated row, so a run that needs both the per-ASIN view and ABA makes two
-calls. The field names and the `abaStatus` flag are in `references/sqp-aba.md`.
+calls. The field names and the `abaStatus` flag are in `references/sqp-aba.md`. For ABA on named
+terms without SQP, use `get_aba_search_term_rank`; it returns ABA columns only, and its
+`termsWithoutData` (terms ABA does not list) and `missingWeekEnds` (weeks with no ABA data) must be
+relayed as "no ABA rank" and "data unavailable", never as a low rank or zero.
 
 **There is no daily grain.** If the user asks about one day, or compares two days, say so and
 answer with the week containing that day as background - do not silently present a week as if

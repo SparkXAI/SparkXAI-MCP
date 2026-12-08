@@ -193,7 +193,7 @@ search results (EN "Top of search (first page)"); SB's **首页** is the Amazon 
 "Home"). Always pair the Chinese label with its campaign type.
 
 The `placement` **metadata** entity uses a completely different value set (`topOfSearch` /
-`productPage` / …) — see `sparkx-query-entity-metadata`'s `enum-i18n.md`, and the value-space
+`productPage` / …) — see `sparkx-query-entity-metadata`'s `perf-enum-i18n.md`, and the value-space
 table in [`field-reference.md`](field-reference.md).
 
 ## portfolioServingStatus (`portfolio.portfolioServingStatus_`)

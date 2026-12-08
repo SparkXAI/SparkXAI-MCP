@@ -51,6 +51,13 @@ Read `data.rows` on each page. While `meta.hasNextPage` is true, repeat the requ
 `data.returnedCategoryCount` describe the current page. For a count of distinct categories
 across pages, deduplicate the returned `browseCategoryId` values.
 
+The response usually builds that follow-up for you: when `hasNextPage` is true and the response
+carries a `meta.page`, `meta.actions` holds a `{"rel": "next", ...}` entry whose `arguments` are
+your own call with `page` incremented - submit them as they are. **It only appears if you passed
+`page` yourself**, so the example above does (`"page": 1`). `get_market_search_perf` never
+produces one: it does not paginate, it truncates, so keep checking `meta.truncated` there and
+narrow the request instead.
+
 ## An empty result is not "no peers"
 
 Weekly and monthly rows are populated independently, so one `timeUnit` can return nothing
@@ -80,6 +87,16 @@ describing what the missing one would have shown.
   not aggregate.
 - **CPM here is spend divided by all impressions**, not viewable impressions. Compare it only
   with a CPM computed the same way.
+- **`purchaseRate`'s denominator is impressions, not clicks.** It is not a post-click conversion
+  rate and does not compare with one (`docs/product-specs/mcp-peer-benchmark-tool-doc.md`:
+  "`purchaseRate` 分母为曝光，不是点击 CVR"). For how well the page converts a click, use the
+  market conversion rate from `get_market_search_perf`, and read the peer row on CTR, CPC and
+  ROAS instead.
+- **The percentiles are weighted by ad spend, and one brand may carry up to 49% of the weight.**
+  So P50 is not the median peer - it is the middle of a spend-weighted distribution that leans
+  toward the big spenders in the category. A small brand sitting below P50 is not automatically
+  behind "half its peers". Say the comparison is spend-weighted when the user treats P50 as a
+  target or a pass mark.
 - A wide P25-P75 spread means the peer group is heterogeneous. **Do not hand the user P50 as a
   target when the spread is wide** - give the range.
 

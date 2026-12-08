@@ -9,10 +9,23 @@ description: >-
   hourly data, by hour, intraday, AMS, Amazon Marketing Stream, keyword placement,
   vendor, seller, distributorView, sellingProgram, shipped revenue, ordered revenue, TACOS
 metadata:
-  version: 1.4.12
+  version: 1.4.13
 ---
 
 # Query Ads Performance Skill
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## MCP Tool
 
@@ -24,7 +37,7 @@ Profile scope is resolved from the authenticated bearer token. `profileIds` is *
 
 ## Platform-Wide Rules
 
-**Before using this tool, read [`references/platform-notes.md`](references/platform-notes.md)** — it covers auth flow, permission scopes, error handling, pagination/date-limit tables, the Ratio Metric Display Rule (ACOS/CTR/CVR/TACOS), currency rules, the tool-selection decision tree, and implicit inference rules shared across all 3 read tools. That file ships inside this same skill folder, so it travels with this skill regardless of how it's packaged/installed. This SKILL.md only covers what's specific to `get_ads_perf`.
+**Before using this tool, read the index [`references/platform-notes.md`](references/platform-notes.md)** and open the topic file you need — together they cover auth flow, permission scopes, error handling, pagination/date-limit tables, the Ratio Metric Display Rule (ACOS/CTR/CVR/TACOS), currency rules, the tool-selection decision tree, and implicit inference rules shared across all 3 read tools. That file ships inside this same skill folder, so it travels with this skill regardless of how it's packaged/installed. This SKILL.md only covers what's specific to `get_ads_perf`.
 
 ## When to Use
 
@@ -46,7 +59,8 @@ The query subject determining aggregation granularity:
 - `campaign`: campaign level (the only entity that supports `timeGranularity: hourly`)
 - `adGroup`: ad group level
 - `target`: keyword/targeting level (requires `queryType`: `keyword` / `product` / `auto`)
-- `searchTerm`: search term level. `queryType`, when specified, only accepts `keyword` / `product` — **`auto` is rejected outright**. **Omitting `queryType` entirely is valid** and returns the full unfiltered search-term set (manual keyword/product terms mixed with Auto-matched terms) — this is currently the only way to retrieve Auto-targeting search terms; filter by `matchType_` to isolate them (see field-reference.md and the search-term example)
+- `searchTerm`: search term level. `queryType`, when specified, only accepts `keyword` / `product` — **`auto` is rejected outright**. **Omitting `queryType` entirely is valid** and returns the SP/SB search-term set (manual keyword/product terms mixed with Auto-matched terms) — this is currently the only way to retrieve Auto-targeting search terms; filter by `matchType_` to isolate them (see field-reference.md and the search-term example)
+  For SD matched targets, explicitly select `sponsoredDisplay` in a `campaign.campaignType_` equality or `in` filter and omit `queryType` or use `product`. Selecting a campaign ID alone uses the default SP/SB report.
 - `placement`: ad placement level
 - `productAd`: product ad level — **this is the entity for per-product advertising performance.** Its rows are already one per advertised product, so "spend/ACOS by ASIN or SKU" is a `productAd` query. Do **not** answer that by taking another entity and adding `productAd.asin_` as a dimension; see Dimension Entities below
 - `asin`: ASIN business data level (adds business metrics like TotalSalesAmount, TACOS)
@@ -60,7 +74,7 @@ Passing an unsupported value fails with `invalid_params`; the enum above is the 
 Auxiliary tables for joining and aggregating — referenced via `select`/`filters`, not declared separately:
 - `campaign`, `adGroup`, `target`, `asin`, `parentAsin`, `aiGroup`, `portfolio`, `productLine`, `profile`, `automationRule`
 - The system JOINs automatically based on the fields in `select`/`filters` — you never declare a join. **But it does not verify that the join is one-to-one, and it does not warn you when it isn't.**
-- **Adding a dimension from *below* your `factEntity` multiplies the numbers.** One ad group holds many products, so `factEntity: "adGroup"` with `productAd.asin_` repeats the ad group's entire spend, sales and order count on **every** ASIN. Nothing errors; the rows look plausible and the totals are several times the truth. Dimensions that sit *above* your `factEntity` are usually one-to-one (`campaign` on an ad-group query), but that is a property of each individual join, not something the system guarantees or checks. **Where you cannot confirm the cardinality, reconcile the total** — see `references/platform-notes.md` → "Diagnosing inflated or non-reconciling numbers".
+- **Adding a dimension from *below* your `factEntity` multiplies the numbers.** One ad group holds many products, so `factEntity: "adGroup"` with `productAd.asin_` repeats the ad group's entire spend, sales and order count on **every** ASIN. Nothing errors; the rows look plausible and the totals are several times the truth. Dimensions that sit *above* your `factEntity` are usually one-to-one (`campaign` on an ad-group query), but that is a property of each individual join, not something the system guarantees or checks. **Where you cannot confirm the cardinality, reconcile the total** — see `references/platform-notes/empty-and-inflated-results.md` → "Diagnosing inflated or non-reconciling numbers".
 - **What to do instead depends on what was asked.** A product dimension is not interchangeable with the subject of the query:
   - *Advertising performance per product* ("spend / ACOS by ASIN") → `factEntity: "productAd"`, whose rows are one per advertised product already.
   - *Targets or search terms **within** a product scope* ("which keywords ran for this ASIN") → **keep the original `factEntity`** and narrow it by ad group. This takes **three** steps, because the two tools use different id spaces: (1) `get_entity_metadata(entity='productAd')` filtered to the ASIN/SKU gives the **internal** `adGroupId`; (2) `get_entity_metadata(entity='adGroup')` filtered by those internal ids gives `amazonAdGroupId`; (3) filter the performance query on `p.adGroupId_` with those distinct **Amazon** ids (`p.` is the fact table itself, so this filters it directly instead of joining ad-group metadata to do it). ⚠️ **Skipping step 2 returns zero rows with no error** - `p.adGroupId_` (and the dimension form `adGroup.adGroupId_`) both hold Amazon's id, so an internal id is a valid filter that matches nothing. The `UNSUPPORTED_PERFORMANCE_JOIN` message describes only steps 1 and 3; follow it literally and you get an empty result that looks like "this product had no search terms". Finally, report the result for what it is: **search terms in the ad groups that contain this product**, not traffic attributed to that ASIN - an ad group usually holds several products.
@@ -93,7 +107,7 @@ Auxiliary tables for joining and aggregating — referenced via `select`/`filter
 |-----------|------|----------|---------|-------------|
 | profileIds | array[long] | **Yes** | — | Profile IDs from `get_user_authorized_context` -> `profiles[].profileId`. **All must be authorized** — one unauthorized value fails the whole call |
 | factEntity | string | **Yes** | — | Fact entity type. Enum: `campaign` / `adGroup` / `target` / `searchTerm` / `placement` / `productAd` / `asin` / `keywordPlacement` / `campaignAudience` |
-| dateStart | string | **Yes** | — | Start date `YYYY-MM-DD`. Max span vs `dateEnd` is 90 inclusive calendar days (see platform-notes.md for the precise off-by-one-safe definition) — **7 days for hourly/AMS queries**; cannot be more than 15 months before today |
+| dateStart | string | **Yes** | — | Start date `YYYY-MM-DD`. Max span vs `dateEnd` is 90 inclusive calendar days (see `references/platform-notes/dates-and-timezones.md` for the precise off-by-one-safe definition) — **7 days for hourly/AMS queries**; cannot be more than 15 months before today |
 | dateEnd | string | **Yes** | — | End date `YYYY-MM-DD`. Default to yesterday if user gives no end date (the current store-local day is still accumulating). Note that yesterday is final for traffic/spend only - conversions keep accruing for 7-14 days, see Conversion metrics in the field reference |
 | metrics | array[string] | **Yes** | — | Metric fields (non-empty). Must be valid for the chosen `factEntity` — see Metrics × Entity Support Matrix below |
 | userContext | string | **Yes** | — | User's original query + reason, max 100 chars |
@@ -103,7 +117,7 @@ Auxiliary tables for joining and aggregating — referenced via `select`/`filter
 | orderBy | array[object] | No | [] | `[{"field": "Spend", "direction": "DESC"}]` (direction ASC or DESC, default DESC) |
 | page | int | No | 1 | Page number (1-based). **`page` ≤ 0 is an error**, not a fallback to 1 |
 | pageSize | int | No | 100 | Rows per page, **max 500**. **Out of range (≤0 or >500) is an error**, not clamped — floor any computed value at 1 |
-| queryType | string | No | — | Meaningful only for `factEntity: target` (semantically required there: `keyword`/`product`/`auto`) and `factEntity: searchTerm` (optional — `keyword`/`product` filter to that source, `auto` errors, **omitting it returns everything, manual + Auto mixed**). **On any other `factEntity` it is now REJECTED**, not ignored: `Parameter 'queryType' is only supported for factEntity in [target, searchTerm]; omit it for factEntity=<x>`. It used to pass silently, so a call that worked before can start failing — drop the parameter rather than changing `factEntity` to match it. Fact sources with their own provider, such as `campaignAudience`, reject it with their own message instead |
+| queryType | string | No | — | Meaningful only for `factEntity: target` (semantically required there: `keyword`/`product`/`auto`) and `factEntity: searchTerm` (optional — `keyword`/`product` select text or ASIN results, `auto` errors, **omitting it returns SP/SB search terms by default, manual + Auto mixed**). **On any other `factEntity` it is now REJECTED**, not ignored: `Parameter 'queryType' is only supported for factEntity in [target, searchTerm]; omit it for factEntity=<x>`. It used to pass silently, so a call that worked before can start failing — drop the parameter rather than changing `factEntity` to match it. Fact sources with their own provider, such as `campaignAudience`, reject it with their own message instead |
 | timeGranularity | string | No | daily | `daily` / `hourly`. **`hourly` is only valid with `factEntity: campaign`**; any other value or entity combination is an error. See Hourly / AMS Data below |
 | language | string | No | **en** | Enum translation language: `zh` / `en` / `ja`. An unrecognized value silently falls back to `en`, so set it explicitly to match the user's language |
 
@@ -298,13 +312,55 @@ Hour-level data comes from Amazon Marketing Stream (AMS) and is reachable two wa
 - `daily` on `keywordPlacement` is not supported either — the entity has no daily rollup. Just omit `timeGranularity`.
 - Span over 7 days on either path → a date-range error (`keywordPlacement is hourly granularity, date range cannot exceed 7 days (got N days)`). For "hourly pattern over the last month", either aggregate by hour-of-day across several ≤7-day calls (and say you sampled), or step back to daily granularity and tell the user hourly is limited to a 7-day window.
 
+**The server offers hourly when a recent daily campaign query comes back empty.** On
+`factEntity: "campaign"` with `timeGranularity` daily or omitted, when **page 1 has zero rows**, the
+span is **≤ 7 days** and `dateEnd` is **within the last 7 days**, `meta.actions` carries
+`{"rel": "alternate", ...}` — the same call with `timeGranularity: "hourly"` and `page` dropped,
+complete and ready to submit. Daily campaign data for recent dates can lag behind hourly, so that
+query may already have rows.
+
+**Check it before you send it — it changes the data source but keeps your `metrics`.** The server
+only overrides `timeGranularity` and drops `page`; everything else, `metrics` included, is copied
+from your original call. So:
+
+- **Drop the metrics hourly does not have.** DPV, video, viewability-share and impression-share
+  metrics (e.g. top-of-search IS) are not in the stream table — asking for them fails the whole
+  call with `business_error` / `unknown field 'X'`, it is not a null column. Resubmitting the
+  action unchanged is exactly how you hit that. Remove them, and tell the user those figures do
+  not exist at hour grain rather than silently returning a smaller metric set.
+- **`AISpend` / `AISales` are null in hourly data** (see below), so an AI-vs-manual question cannot
+  be answered this way at all: say the daily figures are not available yet instead of reporting the
+  hourly AI values as zero.
+- **Rolling hours back up to a day is not a sum of everything.** Add up the additive metrics only —
+  impressions, clicks, spend, sales, conversions, units — and **recompute every ratio from those
+  totals** (`ACOS = spend / sales`, `ROAS`, `CTR`, `CVR`, `CPC`, `CPA`). Averaging the hourly ratios
+  gives a different, wrong number.
+- **Say where the number came from.** An answer built this way is hourly AMS data rolled up, not
+  the daily table, and recent hours are still being backfilled — label it, and keep it out of a
+  like-for-like comparison with daily rows.
+
+**Check the whole request, not just `metrics`.** `orderBy` and metric-level `filters` are copied
+over too, and they can still name a metric you just removed — then the call fails on *that* instead.
+Two cases where the right move is not to send it:
+
+- **Every metric the user asked for is unsupported at hour grain.** `metrics` is required and must
+  be non-empty, so there is no valid call left. Say the daily figures have not landed yet; do not
+  substitute a different metric set and present it as the answer.
+- **Dropping the `orderBy` or the filter would change the question.** "Top 10 campaigns by
+  top-of-search impression share" is not answerable hourly: strip the sort and you are returning an
+  arbitrary set of campaigns. Say the ranking cannot be produced from hourly data rather than
+  shipping an unranked result as if it were the answer.
+
+No action means one of those four conditions did not hold — usually a non-`campaign` entity or
+dates older than a week — and an empty result there is simply empty.
+
 **Reading hourly results:**
 
 - **Select `hour` explicitly.** `timeGranularity: "hourly"` changes the source table but does not inject an hour grouping into the response. For an intraday curve, include both `date` and `hour` in `select`; omitting `hour` aggregates the hourly source back to the remaining selected dimensions.
 - With `hour` selected, rows carry `hour` (0-23) alongside `date`; group by it to build an intraday curve, and remember each row is one hour of one day — averaging hours across days requires you to divide by the number of days, not the number of rows.
 - **Hourly rows arrive fast, but they are not final.** First data for an hour shows up roughly **~2 hours** after that hour ends (confirmed 2026-08) — far sooner than the daily table settles for the same day. Conversions keep being backfilled onto earlier hours after the row exists, so treat recent hours as **provisional rather than incomplete**: readable immediately, possibly revised upward later, and a trailing dip may be backfill-in-progress rather than a real decline. Re-pull before treating them as final.
   **What is *not* established: when an hour stops changing.** That window is undocumented. Conversions attach to the click hour for as long as the ad type's attribution window runs (7-14 days), so an hour can still move days later. Don't quote any single settling figure: the honest statement is "first data in about two hours, backfilled afterwards, final window unknown." If a decision depends on the numbers being final, say the window can't be confirmed.
-- **AI metrics don't exist at hourly granularity on either path.** On `factEntity: campaign` + `timeGranularity: hourly`, as on `keywordPlacement` below, there are no usable AI figures: on the released server `AISpend` / `AISales` come back as `0` and `AIACOS` / `AIROAS` as `null`; on `pre` all four are `null` (the table in platform-notes). Neither shape is a real zero. Real AI values are daily-only: for an AI-vs-manual split, query daily. The hourly campaign metric set is also a subset of the daily one (no DPV, video or impression share) - see `references/field-reference.md`.
+- **AI metrics don't exist at hourly granularity on either path.** On `factEntity: campaign` + `timeGranularity: hourly`, as on `keywordPlacement` below, there are no usable AI figures: all four come back as `null` (older server versions returned `0` for `AISpend` / `AISales`; the table is in [`references/platform-notes/empty-and-inflated-results.md`](references/platform-notes/empty-and-inflated-results.md)). Neither shape is a real zero. Real AI values are daily-only: for an AI-vs-manual split, query daily. The hourly campaign metric set is also a subset of the daily one (no DPV, video or impression share) - see `references/field-reference.md`.
 - **Request and response names differ everywhere, not just on `keywordPlacement`.** `select` takes the qualified form `entity.field_` (`asin.asin_`, `campaign.campaignName_`); the rows come back keyed by the **plain** name (`asin`, `campaignName`). This is normal, not a sign the example is wrong — but it does mean you cannot echo a `select` entry straight back as a response key, and a reader comparing a documented example against a live result will see two different spellings of the same field.
 - `keywordPlacement` uses an asymmetric field naming convention (bare names in the request, `_`-suffixed keys in the response) — see Field Naming Rules.
 
@@ -317,7 +373,7 @@ Hour-level data comes from Amazon Marketing Stream (AMS) and is reachable two wa
 | `AIACOS`, `AIROAS` | Accepted, **no usable value** - never a real zero |
 | NTB family, DPV / video / viewability / vCPM / impression-share, ASIN business metrics | **The query fails** — the underlying table has no such column |
 
-Two different failure modes, so handle them differently: the AI values are **unavailable** whatever shape they arrive in (`platform-notes.md` has the by-version table) — never report AI performance from this entity and never use them as a denominator (use `factEntity: campaign` for AI attribution). The last row isn't a "returns empty" case at all: requesting one of those metrics breaks the whole call, so don't include them — ask for them at campaign / adGroup / target level instead.
+Two different failure modes, so handle them differently: the AI values are **unavailable** whatever shape they arrive in (`null` now, `0` from older servers; see `references/platform-notes/empty-and-inflated-results.md`) — never report AI performance from this entity and never use them as a denominator (use `factEntity: campaign` for AI attribution). The last row isn't a "returns empty" case at all: requesting one of those metrics breaks the whole call, so don't include them — ask for them at campaign / adGroup / target level instead.
 
 ## Supported Dimension Fields, Metrics × Entity Matrix, and Metrics Reference
 
@@ -395,7 +451,7 @@ Nested example:
 
 Dimension-field filters run in `WHERE`; metric-field filters run in `HAVING`.
 
-**Do not pass null as a filter value** — it returns `invalid_params`. To match rows where a field is genuinely empty use the explicit form `{"field": {"isNull": true}}` or `{"isNotNull": true}` (the boolean says whether the test holds, so `{"isNull": false}` = `{"isNotNull": true}`). See platform-notes "Null Filter Values Are Rejected".
+**Do not pass null as a filter value** — it returns `invalid_params`. To match rows where a field is genuinely empty use the explicit form `{"field": {"isNull": true}}` or `{"isNotNull": true}` (the boolean says whether the test holds, so `{"isNull": false}` = `{"isNotNull": true}`). See `references/platform-notes/errors.md` → "Null Filter Values Are Rejected".
 
 ## Response Structure
 
@@ -454,10 +510,10 @@ On error, the response instead follows the shared error envelope described in Pl
 
 ## Notes
 
-- Each page returns up to `pageSize` rows (max 500); use `page` for pagination and check `hasNextPage`. **Sort on a unique key whenever you page** (platform-notes, Pagination) - unsorted pages overlap and drop rows without changing the row count. An out-of-range `pageSize`/`page` is an **error**, not clamped — floor computed values at 1
+- Each page returns up to `pageSize` rows (max 500); use `page` for pagination and check `hasNextPage`. **Sort on a unique key whenever you page** ([`references/platform-notes/pagination.md`](references/platform-notes/pagination.md)) - unsorted pages overlap and drop rows without changing the row count. An out-of-range `pageSize`/`page` is an **error**, not clamped — floor computed values at 1
 - `profileIds` is **required**. Always call `get_user_authorized_context` first. If the user doesn't name a store, pass all authorized `profileIds`
 - **Every requested `profileId` must be authorized** — one bad value fails the whole call (`Requested profileIds contain unauthorized values`); nothing is silently dropped
-- Hourly/AMS data (`timeGranularity: hourly` on campaign, or `factEntity: keywordPlacement`) is capped at a **7-day** span, and neither path carries usable AI figures (`0` or `null` by server version - see platform-notes) — never read AI performance from hourly data
+- Hourly/AMS data (`timeGranularity: hourly` on campaign, or `factEntity: keywordPlacement`) is capped at a **7-day** span, and neither path carries usable AI figures (`null`, or `0` from older servers - see `references/platform-notes/empty-and-inflated-results.md`) — never read AI performance from hourly data
 - User says "Orders" -> convert to "Conversions"
 - User says "ASIN" -> default to child ASIN, use `asin.asin_`
 - Max date span 90 days on the `dateStart`/`dateEnd` request itself, max lookback 15 months — split longer windows into multiple ≤90-day calls first; week/month aggregation only reduces row count within each call, it does not raise the 90-day cap
@@ -477,7 +533,7 @@ On error, the response instead follows the shared error envelope described in Pl
 - Shared cross-tool behavior (auth, errors, pagination, dates, currency, ratio-metric display rule, decision tree, inference rules): [`references/platform-notes.md`](references/platform-notes.md)
 - Field dictionary (dimension fields by entity, metrics support matrix, metrics reference): [`references/field-reference.md`](references/field-reference.md)
 - **Ad-type-dependent metrics** (which metrics require `campaignType` filter or specific `factEntity`): [`references/ad-type-dependent-metrics.md`](references/ad-type-dependent-metrics.md) — **must consult before querying**: NTB/Video/DPV/vCPM-attribution metrics (SB+SD only, not SP); AI metrics (campaign entity only); TopOfSearchIS (campaign+target only); ASIN business metrics (asin entity only, no cross-join with ad entities). When a query mixes universal and type-specific metrics, split into separate calls.
-- Enum i18n (ZH/EN/JA display labels for all enum values — use this when presenting enum fields to the user or translating between API values and localized display text): [`references/enum-i18n.md`](references/enum-i18n.md)
+- Enum i18n (ZH/EN/JA display labels for all enum values — use this when presenting enum fields to the user or translating between API values and localized display text): [`references/perf-enum-i18n.md`](references/perf-enum-i18n.md)
 - Query examples:
   - [Top-N campaign performance](references/example-campaign-performance.md)
   - [Time aggregation (weekly/monthly/quarterly) and splitting windows >90 days](references/example-aggregation-over-time.md)

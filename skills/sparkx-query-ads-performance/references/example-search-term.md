@@ -20,7 +20,7 @@
 Notes:
 - `query_`/`matchType_` (searchTerm's own fields) have **no entity prefix** — not `searchTerm.query_`.
 - `campaign.campaignName_`/`campaign.campaignId_` (joined dimension) **do** keep the normal `entity.field_` form, since they belong to the `campaign` entity, not `searchTerm`.
-- `queryType` on `searchTerm` is **optional**, unlike on `target`. Passing `keyword` or `product` filters to that source; passing `auto` is rejected outright (`queryType=auto is not supported for factEntity=searchTerm`); **omitting it returns the full unfiltered set — manual keyword/product terms mixed with Auto-matched terms in the same result.**
+- `queryType` on `searchTerm` is **optional**, unlike on `target`. Passing `keyword` or `product` selects text or ASIN results; passing `auto` is rejected outright (`queryType=auto is not supported for factEntity=searchTerm`); **omitting it returns the SP/SB search-term set by default — manual keyword/product terms mixed with Auto-matched terms in the same result.**
 - `CTR` in the response is pre-scaled ×100 — append `%` when presenting it.
 
 ## Auto-targeting search terms (no dedicated `queryType` — omit it and filter on `matchType_`)
@@ -47,3 +47,5 @@ Notes:
 - `SUBSTITUTES`/`COMPLEMENTS` are product-side (the ad showed on another product's detail page, not in response to a search) — **`query_` holds an ASIN, not search text**, for these two match types. Don't assume every row in this entity is a text query.
 - Do not add `matchTypeText` to `select` on this entity — it fails the call (`business_error`). `matchType_` itself is fine.
 - Without a `matchType_` filter, the result is a genuine mix of manual and Auto rows in one list — filter or group by `matchType_` before presenting "top search terms" to the user, so manual-keyword and Auto-matched rows aren't silently blended together.
+
+For SD matched targets, use `"filters": {"campaign.campaignType_": "sponsoredDisplay"}` with `factEntity: searchTerm` and omit `queryType` or set it to `product`. Use an `in` list containing the requested types to combine SD with SP or SB. Split an OR combining SD source selection and aggregate metric conditions into separate queries.

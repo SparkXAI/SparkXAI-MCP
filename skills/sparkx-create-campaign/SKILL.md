@@ -13,7 +13,7 @@ description: >-
   It is not for editing existing objects (use sparkx-edit-ads), for AI managed groups (use sparkx-create-ai-group), or
   for reading data (use sparkx-query-ads-performance / sparkx-query-entity-metadata).
 metadata:
-  version: 1.2.1
+  version: 1.2.2
 ---
 
 # Create campaigns, ad groups and portfolios
@@ -29,6 +29,19 @@ a token that can edit campaigns cannot necessarily create them.
 | `create_sb_ad_group` | ad groups under an **existing** SB campaign | [`create-sb-ad-group.md`](references/create-sb-ad-group.md) |
 | `create_sd_ad_group` | ad groups under an **existing** SD campaign | [`create-sd-ad-group.md`](references/create-sd-ad-group.md) |
 | `create_portfolio` | one portfolio | [`create-portfolio.md`](references/create-portfolio.md) |
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## Which of them you actually have is server configuration
 
@@ -406,7 +419,7 @@ Amazon id appears later, after sync. So:
 - Do not claim a campaign or ad group is live on Amazon. It exists in the platform; delivery
   starts only after synchronization and, when created paused, after it is enabled.
 
-Full convention: [`references/platform-notes.md`](references/platform-notes.md) -> "Naming
+Full convention: [`references/create-platform-notes.md`](references/create-platform-notes.md) -> "Naming
 things in your answer".
 
 ## Do not guess - ask
@@ -437,7 +450,7 @@ things in your answer".
 | [`references/create-sb-ad-group.md`](references/create-sb-ad-group.md) | Adding ad groups to an existing SB campaign |
 | [`references/create-sd-ad-group.md`](references/create-sd-ad-group.md) | Adding ad groups to an existing SD campaign |
 | [`references/create-portfolio.md`](references/create-portfolio.md) | Creating a portfolio with `create_portfolio` |
-| [`references/platform-notes.md`](references/platform-notes.md) | Auth, envelope, errors, and how to name things in your answer |
+| [`references/create-platform-notes.md`](references/create-platform-notes.md) | Auth, envelope, errors, and how to name things in your answer |
 
 Sibling skills you will need installed: `sparkx-query-entity-metadata` (ASINs, SKUs,
 portfolios, suggestions), `sparkx-edit-ads` (anything after creation).

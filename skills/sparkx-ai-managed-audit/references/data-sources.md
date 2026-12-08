@@ -142,7 +142,7 @@ that same run **27 of 500 campaigns (5%) had no date at all**, so the B3 fallbac
 code, not dead code. Strip any time part, accept all three date shapes, and treat empty as MISSING. Parse each value on its own, never infer a shape from a
 sibling row, and never normalise by stripping dashes. There is **no safe server-side date filter** on
 these fields across campaigns — page to the end and compare client-side.
-`parse_campaign_date()` in [`reference-implementation.md`](reference-implementation.md) handles
+`parse_campaign_date()` in [`reference-implementation.py`](reference-implementation.py) handles
 every shape observed so far; convert to `ai_on_days` before grading, since the grading rules take a
 number and do not parse dates. (Portfolio dates are different — numbers, `YYYYMMDD`, `0` when unset.)
 
@@ -158,7 +158,7 @@ the performance dimensions do **not** carry:
 | AI vs Rule mode | `aiAutomation` | **Returned by `get_entity_metadata`** — 106 of 172 groups carried it on a live run (2026-11-30); the rest were null. It is an object keyed by rule type, e.g. `{"2": {"status": 1, "updateBid": [[0.01, 0.1, …]]}}`, not a flat mode flag. Still **not usable in `select`**. Null means the mode is unavailable for that group, not that it is off |
 | group size | `numCampaign`, `numProduct` | — |
 | group budget | `totalDailyBudget` | read-only rollup. **Two budget fields exist and their labels are the opposite of what the names suggest**: `totalBudget` is labelled "Daily budget (enabled campaigns)" and `totalDailyBudget` "Daily budget (unarchived campaigns)". Read the label, not the name |
-| bid range | `bidRangeStatus`, `bidRangeType`, `bidRange` | `bidRange` is an array and **its first element can be `null`** — a live run returned `[null, 5.5]` on all 139 groups that had one, i.e. a ceiling with no floor. Read the max as the **last** element, never assume `bidRange[0]` is a number |
+| bid range | `aiActionSettings.bidOptimization.{bidRangeStatus, bidRangeType, bidRange}` — **nested, not top level** | **These three are not top-level keys on the `aiGroup` row.** They sit inside `aiActionSettings.bidOptimization`, beside the action-space switches, and reading them off the row returns `None` on every group — which is indistinguishable from a tool that did not return them. On a live 495-group run (2026-12-02) 377 groups carried a `bidRange` there and 0 carried one at the top level. `bidRange` is an array and **its first element can be `null`** — a live run returned `[null, 5.5]` on all 139 groups that had one, i.e. a ceiling with no floor. Read the max as the **last** element, never assume `bidRange[0]` is a number |
 
 Both objects are a projection of what is currently effective; the bid-range structure and the
 absent-means-not-in-effect rule are in [`recommendation-rules.md`](recommendation-rules.md).
@@ -172,7 +172,7 @@ can also mean "could not resolve" — prefer the per-row code.
 
 Filterable fields on `aiGroup` are a **closed whitelist**. A field appearing in the response does not
 mean you can filter on it. `get_entity_metadata` has **no** `language` parameter — localize its enums
-from the `{field}Text` companions or that skill's own `enum-i18n.md`.
+from the `{field}Text` companions or that skill's own `metadata-enum-i18n.md`.
 
 `aiGroup` returns `meta.currency` as `"USD"` with amounts **not converted**. Never label a
 multi-store group budget as USD, and never sum budgets across profiles with different currencies.
@@ -235,7 +235,11 @@ local-currency bid ceiling (see `bid_range` below).
 | `campaign_ai_first_on_date` | date | `campaign.campaignAiFirstOnDate_` | `AI首次开启时间` |
 | `ai_group_status_on_date` | date | `aiGroup.statusOnDate` | *(group level — join it on)* |
 | `delivery_status` | string | `campaign.campaignServingStatus_` | `投放状态` |
-| `action_space` | object | the 11+ `aiGroup.*Status_` switches, paired with `aiAutomation` mode | the 11 `N`/`AI`/`RULE` columns |
+| `action_space` | object | the 11+ `aiGroup.*Status_` switches **and the `<space>AiPersonality` value beside each one**, paired with `aiAutomation` mode | the 11 `N`/`AI`/`RULE` columns |
+
+**Keep the `<space>AiPersonality` keys, not just the `*Status` ones.** The platform splits AI personality across the action spaces — a group's settings page reads 「AI人格已经拆分到 12 个行动空间，你可以逐项决定」 — so `aiGroup.aiPersonality_` is a default, not the whole setting. Dropping them costs `personality_spread` its evidence and the finding degrades from "no space on any group was ever judged separately" to "every group is on the default", which is a much weaker claim. A live run (2026-12-02) carried 2,958 such values across the 315 groups whose ad type exposes them; the 90 Sponsored Display groups expose none, and absent is not a value.
+
+**`action_space` is a property of the group, replicated onto each of its campaign rows.** Anything that counts settings must read it once per group — counting it per row multiplied those 2,958 values into 34,770 on the first attempt.
 | `bid_range` | object | `bidRangeStatus` / `bidRangeType` / `bidRange` from metadata, **plus that row's own `currency`** | `竞价范围` (rendered string, not decomposable) |
 
 `ai_on_days` MISSING is **not** treated as "long enough" — the row is excluded with reason
@@ -258,6 +262,14 @@ joined the group late.
 | `units_current` / `units_compare` | `Units` | count |
 | `clicks_current` / `clicks_compare` | `Clicks` | count |
 | `acos_current_pp` / `acos_compare_pp` | `ACOS` | **percentage points** — MCP is already pp; Excel is decimal, × 100 |
+
+**Two optional inputs that are not metrics pairs**, both read by the scorer and neither derivable
+from the table above:
+
+| Field | Where it comes from | What goes missing without it |
+|---|---|---|
+| `cpc_current` | optional. Omit it and the scorer derives the row's CPC from `spend_current` / `clicks_current`, the same way the group's `group_cpc` is derived. Supply it only when you already hold a CPC in the **same currency as `bid_range`** | nothing — but a hand-supplied value in another currency defeats the currency guard, so prefer omitting it |
+| `out_of_budget_minutes` | optional. `budgetUsage.outOfBudgetMinutes` from `get_entity_metadata` `entity: campaign` with `budgetUsageDateStart` / `budgetUsageDateEnd` over the audit period (see the retired-metric note below) | the sharper read of `budget_constrained`. The verdict still comes from `campaign.campaignServingStatus_`, so the check does not go silent — it just stays at the coarser signal |
 
 ### Growth rates — do not supply on the MCP path
 
@@ -290,7 +302,7 @@ report the count separately. Unmanaged spend is a real finding, but it is not a 
 `profile.profileId_`, `aiStatus` and `aiTargetType`. A test that only looks for null or empty
 lets those rows through and the roll-up then invents a group whose id is `0` holding every
 unmanaged campaign on the account. Use `is_unmanaged()` from
-[`reference-implementation.md`](reference-implementation.md), which treats `0` as the sentinel.
+[`reference-implementation.py`](reference-implementation.py), which treats `0` as the sentinel.
 Verified live 2026-11-30.
 
 ### What MCP does not give you

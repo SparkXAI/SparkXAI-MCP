@@ -45,7 +45,9 @@ and a mixed `NORMAL_RULE` label **appears in both the `RULE` and the `NORMAL` re
 
 The two maxima differ: a page size that works for `search` is rejected by `find_by_name`. Carry
 the filters and page size forward when you turn the page, and reset `page` when the shop or any
-filter changes. An empty page and the reported match total are separate facts - if the response
+filter changes. **Nothing in `meta.actions` turns the page for you here**: other read tools get
+a ready-made `next` action, but these put their paging fields in `data`, not `meta`, so none is
+generated - build each next page yourself. An empty page and the reported match total are separate facts - if the response
 omits the total or contradicts an earlier one, say so rather than reconciling it silently.
 
 ```json

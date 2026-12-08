@@ -2,6 +2,10 @@
 
 None of these has a preview or a confirmation token. Validation runs, then the write executes.
 
+The label tools also attach **no `readBack` action** to `meta.actions` - that mechanism covers
+the ad and managed-group write tools only. Every read-back below is one you build yourself,
+with `query_labels` / `query_label_resources`.
+
 ## `save_labels` - create, update, move
 
 `action` picks the route, and **exactly one** of `create`, `update`, `targetParentId` or
@@ -16,6 +20,18 @@ None of these has a preview or a confirmation token. Validation runs, then the w
 | Edit an automatic configuration or its switch | `action=update`, one id in `labelIds`, `update.labelType=AUTO`, and `autoAssociation` as a **complete replacement** or `enableCampaignRule` alone for the switch. Omitted values are preserved |
 | Edit rules or their switches | `action=update`, one id in `labelIds`, `update.labelType=RULE`, `update.rules`. Name and shop changes go in a separate call |
 | Move children | `action=move` with the child ids in `labelIds` and the destination root in `targetParentId` |
+
+**An `AUTO` label cannot be a parent, and switching it off does not change that.** Creating a
+child under one, or moving children onto one, is refused outright:
+
+```
+Cannot create or move a child under an AUTO label, even when it is disabled.
+```
+
+The check reads the parent's `labelType`, not its switch, and it guards both routes - so a
+disabled automatic label is no more usable as a destination than a running one. Pick a `MANUAL`
+or `RULE` root instead, and resolve the parent with `query_labels` `action=detail` before a move
+rather than discovering it from the refusal.
 
 **Name rules, enforced:** 1-100 names per create, each 1-50 characters, and each must be a
 **single line** - a name containing a newline is rejected with `Label names must be a single
@@ -85,9 +101,16 @@ AUTO/RULE note above).
 | `product` | `productStatuses` (delivering / not delivering) | `PRODUCT_NAME` |
 
 `operationType` is `CONTAINS` or `NOT_CONTAINS`; **campaign rules, and only campaign rules,
-also take `STARTS_WITH` and `ENDS_WITH`**. This is enforced, not just documented: the service
-builds the allowed operation set per resource type and refuses anything outside it, the same
-way it refuses a `field` that does not belong to that type. `value` is 1-50 characters.
+also take `STARTS_WITH` and `ENDS_WITH`**. Campaign and text rules have separate enums, so the
+parameter description the tool shows you - "Text comparison applied to the field value" - does
+not name the allowed values. The rejection does:
+
+```
+Unsupported operationType 'STARTS_WITH' for KEYWORD and PRODUCT rules. Allowed values: [CONTAINS, NOT_CONTAINS]
+```
+
+A `field` that does not belong to that resource type is refused the same way. `value` is 1-50
+characters.
 
 ## `delete_labels`
 
@@ -95,6 +118,17 @@ way it refuses a `field` that does not belong to that type. `value` is 1-50 char
 their associations, and disables related automatic schedules. There is no dry run: a request to
 "see what would be affected" is answered with the read tools, and calling `delete_labels`
 performs the delete.
+
+**Read the result; the count is not a confirmation.** It carries `status`, `requestedLabelIds`
+and `deletedCount`, with the note `Count is the downstream deletion result; read back state
+before any retry`. `requestedLabelIds` is the **resolved cascade** - the children the service
+expanded to, not only the ids you sent - so it is normally longer than your request.
+
+| `status` | What it means |
+|---|---|
+| `DELETED` | `deletedCount` reached the requested count. A count **above** it is not an error either - it is still `DELETED` |
+| `PARTIAL` | fewer than requested came back. **The receipt carries no per-label result**, and `deletedCount` can be `0`, so which ones went is not in the response - take `requestedLabelIds` and read the cascade back with `query_labels` `action=search` on those ids, then report three groups: deleted, still present, and could not be confirmed. Do not name anything as deleted before that read |
+| ambiguous write | a **negative** count: `Label returned a negative deletion count: <n>`. Nothing can be inferred about what was removed - read back, never retry blind |
 
 ## `manage_label_resources`
 

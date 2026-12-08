@@ -57,7 +57,7 @@ Top-level: `aiStatus` (`0`=off, `1`=on - create input is `0`/`1`; a group reads 
 as `2`=paused once off), `targetType` (`1`=drive growth, `2`=maintain stability,
 `3`=volume, `4`=drive growth with **budget utilization priority** - an aggressive variant
 of `1`, gated and SP-only, and it locks the runtime AI personality to `5` while this field
-still reads back the stored value; see [`enum-i18n.md`](enum-i18n.md)),
+still reads back the stored value; see [`managed-group-enum-i18n.md`](managed-group-enum-i18n.md)),
 `campaignType` (`sponsoredProducts`/`sponsoredBrands`),
 `acos`, `campaignIds`, `campaignNameSign`, `aiPersonality`, `preAddCampaignNums`.
 

@@ -23,7 +23,10 @@ recovery contract in its own reference file.
 ## Auth & scope
 
 - Authenticate via bearer token. Always call `get_user_authorized_context` first and pass
-  only a `profileId` it returned.
+  only a `profileId` it returned. Its response also lists `capabilities` — the tools **this
+  connection can actually see**. A creation tool missing from that list is unavailable here;
+  say so instead of calling it and relaying the error. (Its `intentRoutes` entries are
+  templates with `<...>` placeholders, not calls to submit as they are — unlike `meta.actions`.)
 - `tenantId` / `userId` / `userName` are injected server-side from the token — never pass or
   fabricate them.
 - Creating campaigns requires **`amazon_sa_campaign_create:write`**. This is a *different*
@@ -133,6 +136,12 @@ success in those terms. Add `syncStatus` and `syncDesc` to `select`: `0` = still
 to Amazon, `1` = created on Amazon, `2` = sync failed. Use `syncDesc` to distinguish an
 explicit Amazon rejection from an unconfirmed result such as a timeout or response parsing error.
 
+**Nothing in `meta.actions` will do this for you here.** Editing tools attach a ready-made
+`readBack` call to a successful response; creation never does, because the downstream service
+does not return the new ids. Build the read above yourself — look the objects up by the names
+you sent.
+
+<!-- shared:naming-in-answers -->
 ## Naming things in your answer: names first, Amazon ids when asked
 
 Users think in names, not numbers. An internal id is this platform's own primary key - it
@@ -184,3 +193,4 @@ to objects they cannot identify.
 `select` is a **strict projection**: ask for ids only and no name comes back. Whenever a
 result will be shown to a user, put the name field in `select` as well - or omit `select`
 entirely and take the full row.
+<!-- /shared:naming-in-answers -->

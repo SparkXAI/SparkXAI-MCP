@@ -294,6 +294,8 @@ never fire under a cost-control standard.
 足且 ACOS 进入目标+{tolerance_pp} 个百分点内时再测试 {personality_stretch} 档。
 Otherwise omit.
 
+**Check the per-space values before calling an account's personality a default.** `personality_spread` in `scored.json` reports how many `<space>AiPersonality` values the group carries, whether they are all equal, and whether they match the group-level number. `uniform: true` with `matches_group: true` across the account means **every per-space value that can be read right now equals the group's** — say it that way, not as "nobody has ever used the per-space layer". The tools return the current configuration, and a value set to the group's number by hand, or changed and changed back, leaves exactly the same snapshot. The reading is still stronger than "every group is on the default" and is the one worth putting in front of a customer; it just cannot carry a claim about history. `values: 0` means the ad type exposes no per-space personality (every Sponsored Display group), which is not evidence of anything and must not be counted as agreement.
+
 Render personality as the bare integer. Do not append a descriptive label like 激进 / Aggressive —
 the platform's customer-facing value for this setting is the number.
 
@@ -441,6 +443,7 @@ support**, and downgrading any 建议开启 whose supporting number is missing. 
 | 8 | 竞价范围 | on, `bidRangeType=2` (固定值) | `group_cpc` 不可得 | 固定值区间 [{min}, {max}]；**本期 CPC 不可得，无法核验上限是否低于成交价**，请在系统内核对 |
 | 8 | 竞价范围 | on, `bidRangeType=2` (固定值) | `bid_cap_shortfall.not_comparable` | 固定值区间 [{min}, {max}] ({cap_currency})；**上限与本期 CPC ({cpc_currency}) 不同币种，无法核验**，请在该店铺单独核对 |
 | 8 | 竞价范围 | on, `bidRangeType=2` (固定值) | `bid_cap_shortfall` carries a `gap` | **上限 {max} 低于本期实际 CPC {cpc}，差 {gap}**；基础出价已顶格，只能靠广告位加价够到成交价位。放宽上限或清除限制 |
+| 8b | 竞价范围 | on, `bidRangeType=2` (固定值) | `bid_cap_campaigns` 非空 | **组内 {campaigns} 条活动的 CPC 高于上限 {max}**（最高 {worst_cpc}，涉及花费 {spend}）；即使整组均值未超，这几条已被压住。与上一行并列给出，不替代 |
 | 8 | 竞价范围 | on, `bidRangeType=2` (固定值) | otherwise | 固定值区间 [{min}, {max}]；确认 {min} 不低于该站点最小竞价，且区间宽度足以让 AI 探索 |
 | 8 | 竞价范围 | on, `bidRangeType=1` (百分比) | `max < 100` | 百分比上限 {max}% 封在基准之下，AI 只能降价不能提价；确认这是有意为之 |
 | 8 | 竞价范围 | on, `bidRangeType=1` (百分比) | otherwise | 百分比区间 [{min}%, {max}%]；核对区间是否过窄 |
@@ -450,6 +453,8 @@ targeting type and name markers: `targetingType = manual` with keyword targeting
 defence marker in the campaign name, reads as precision; `targetingType = auto`, or a broad or
 exploration marker, reads as exploration. When a group holds both kinds, that is itself a split
 signal — say so in 【问题】 rather than picking one branch for the whole group.
+
+**Row 8 has two readings and both must be printed.** `bid_cap_shortfall` compares the ceiling against the group's spend-weighted CPC — the right headline, because the question is whether *this group* is capped. But a mean is a poor detector: one capped campaign among cheap ones vanishes into it. `bid_cap_campaigns` scans the campaigns and is reported **beside** the group verdict, never instead of it — swapping them silently makes two runs incomparable. On a live store (2026-12-02, 405 groups) the group mean found 1 group / EUR 1,706 and the campaign scan found 3 / EUR 4,005. No spend floor is applied to the scan; the spend is printed so the reader can size it.
 
 **Row 8 is now computed, not noticed.** `bid_cap_shortfall` in `scored.json` carries `{max, cpc,
 gap}` whenever a fixed ceiling sits below the period's weighted CPC. This rule shipped in the first

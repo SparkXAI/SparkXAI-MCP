@@ -15,7 +15,7 @@
 > **Report names, not ids.** Put `campaign.campaignName_` / `adGroup.adGroupName_` /
 > `asin.asinTitle_` in `select` alongside the id and answer with the name; give an id only
 > when asked, and then the Amazon one. Full convention:
-> [`platform-notes.md`](platform-notes.md) -> "Naming things in your answer".
+> [`platform-notes/naming-in-answers.md`](platform-notes/naming-in-answers.md) -> "Naming things in your answer".
 
 ## Supported Dimension Fields (by entity)
 
@@ -136,7 +136,7 @@ Legacy and AMS-new forms can coexist in the stream and matching is exact/case-se
 | `AIACOS`, `AIROAS` | **No usable value** at this grain - never a real zero |
 | NTB family, DPV / video / viewability / vCPM / impression-share, ASIN business metrics | **Query fails** (no such column in the stream table) |
 
-Never report AI performance from this entity or divide by those values; use `factEntity: campaign`. **What those fields actually contain differs by server version** - `0` on the released server for `AISpend` / `AISales`, `null` elsewhere and everywhere on `pre`. Neither is a real zero, and the table of what returns what is kept in one place, `platform-notes.md`; do not restate it here. Never include a metric from the last row — it breaks the whole call rather than returning blanks.
+Never report AI performance from this entity or divide by those values; use `factEntity: campaign`. **Those fields come back `null`** (older server versions returned `0` for `AISpend` / `AISales`). Neither is a real zero, and the table of what returns what is kept in one place, `platform-notes/empty-and-inflated-results.md`; do not restate it here. Never include a metric from the last row — it breaks the whole call rather than returning blanks.
 
 ### Placement
 
@@ -185,7 +185,7 @@ spend) and reconciled exactly against `factEntity: campaign`. Report it as its o
 搜索结果顶部（**首页**） means the first *page* of search results (EN "Top of search (first
 page)"), while SB's **首页** is the Amazon *homepage* (EN "Home"). Same Chinese word, different
 placements — always pair the label with its campaign type. Full label table in
-[`enum-i18n.md`](enum-i18n.md).
+[`perf-enum-i18n.md`](perf-enum-i18n.md).
 
 ### ProductAd
 
@@ -305,9 +305,9 @@ placements — always pair the label with its campaign type. Full label table in
 | AI (AISpend/AISales/AIACOS/AIROAS) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | **no usable value** |
 | ASIN business (TotalSalesAmount/TACOS/Sessions etc) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | ✗ |
 
-**`keywordPlacement` caveats**: it's the only hourly-native entity (AMS-sourced, **SP only**, ≤7-day span), and its metric set is the narrowest of any entity — base + Same/Other-SKU + the six derived ratios, nothing else. AI metrics are accepted but carry no usable value there (never read any of the four as a real zero - `platform-notes.md` has the by-version table): don't report or divide by them. See the KeywordPlacement section above for the full available / unavailable split.
+**`keywordPlacement` caveats**: it's the only hourly-native entity (AMS-sourced, **SP only**, ≤7-day span), and its metric set is the narrowest of any entity — base + Same/Other-SKU + the six derived ratios, nothing else. AI metrics are accepted but carry no usable value there (never read any of the four as a real zero - see `platform-notes/empty-and-inflated-results.md`): don't report or divide by them. See the KeywordPlacement section above for the full available / unavailable split.
 
-**Hourly campaign queries** (`factEntity: campaign` + `timeGranularity: hourly`) cover **SP + SB + SD** over a ≤7-day span, but support only a **subset** of the daily campaign metric set: basic traffic, sales/conversion (incl. Same-SKU / Other-SKU), the derived ratios (CTR/CVR/CPC/ACOS/ROAS etc.), NTB, `ViewableImpressions`, and click/view attribution. **Not supported**: DPV, video, and impression-share (e.g. top-of-search IS) — requesting these fails with a `business_error` (`message`: `unknown field 'X'`), not a value. AI metrics carry no usable value (never read any of the four as a real zero - `platform-notes.md` has the by-version table) — real AI values are daily-only.
+**Hourly campaign queries** (`factEntity: campaign` + `timeGranularity: hourly`) cover **SP + SB + SD** over a ≤7-day span, but support only a **subset** of the daily campaign metric set: basic traffic, sales/conversion (incl. Same-SKU / Other-SKU), the derived ratios (CTR/CVR/CPC/ACOS/ROAS etc.), NTB, `ViewableImpressions`, and click/view attribution. **Not supported**: DPV, video, and impression-share (e.g. top-of-search IS) — requesting these fails with a `business_error` (`message`: `unknown field 'X'`), not a value. AI metrics carry no usable value (never read any of the four as a real zero - see `platform-notes/empty-and-inflated-results.md`) — real AI values are daily-only.
 
 ## Metrics Reference
 
@@ -493,16 +493,15 @@ Both are intended to represent "this ASIN's overall retail performance" and **ca
 
 #### `Sessions` is not available for Vendor, and says so two different ways
 
-Amazon reports sessions to sellers, not to vendors. **The released version returns `0.0` on
-every Vendor row** - observed on a Vendor ASIN carrying millions in shipped sales - and the
-`pre` branch returns `null` there as of 2026-11-27. Both mean "not provided".
+Amazon reports sessions to sellers, not to vendors. **It returns `null` on every Vendor
+row**. Server versions before the 2026-12-01 release returned `0.0` instead - observed on a
+Vendor ASIN carrying millions in shipped sales. Both mean "not provided".
 
 Anything computed from the zero inherits the error: a session-based conversion rate reads
 `0%`, and `UnitSessionPercentage` has no usable denominator. Do not report it as traffic, do
 not put it in a total, and do not let it become a finding. Say sessions are not available for
-Vendor. The same row can carry `BuyBoxPercentage: null` for an equally unavailable field, so
-the marking is not consistent within a row - judge each field on its own. The general rule
-and the other known cases are in [`platform-notes.md`](platform-notes.md) under "A zero that
+Vendor. Judge each field on its own, not from how the rest of the row looks. The general rule
+and the other known cases are in [`platform-notes/empty-and-inflated-results.md`](platform-notes/empty-and-inflated-results.md) under "A zero that
 means 'unavailable' is not a value".
 
 If the user specifically needs to distinguish ordered vs. shipped (rather than just "total sales"), use the Vendor-specific metrics instead:
@@ -566,4 +565,4 @@ Source: platform fix ticket BC-9770, confirmed against the MCP server's `pre` br
 
 ---
 
-**Enum i18n**: When presenting enum values to the user or translating between API values and display labels, consult [`enum-i18n.md`](enum-i18n.md) for the complete ZH/EN/JA mapping of all enum fields documented above.
+**Enum i18n**: When presenting enum values to the user or translating between API values and display labels, consult [`perf-enum-i18n.md`](perf-enum-i18n.md) for the complete ZH/EN/JA mapping of all enum fields documented above.

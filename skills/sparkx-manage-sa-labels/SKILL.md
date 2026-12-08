@@ -14,7 +14,7 @@ description: >-
   sparkx-manage-keyword-list). Labels cannot be a grouping dimension in performance queries;
   reading a label's results goes through sparkx-query-entity-metadata first.
 metadata:
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # Manage Amazon SA Labels
@@ -60,9 +60,22 @@ label tools can still be unusable as a metadata filter.
 | `manage_label_resources` | `add`, `remove`, `update` associations | yes |
 | `delete_labels` | delete 1-20 labels with their children and associations | yes |
 
-Call `get_user_authorized_context` first. `profileIds` is 1-200 positive authorized ids on every
+Call `get_user_authorized_context` first. Its response also lists `capabilities` - the tools **this connection can actually see**; a tool missing from that list is unavailable here, so say so instead of calling it and relaying the error. Its `intentRoutes` entries are templates with `<...>` placeholders, not calls to submit as they are - unlike `meta.actions`. `profileIds` is 1-200 positive authorized ids on every
 tool; an unauthorized id is rejected (`profileIds must contain 1 to 200 positive authorized
 profile IDs`).
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## What this skill does not do
 
@@ -141,9 +154,20 @@ Read [`references/writes.md`](references/writes.md) before any write. The rules 
   affects more than 200 labels; narrow the selection` / `Too many affected children; narrow the
   operation to at most 200 labels`. Nothing is written. This is a hard limit, not a warning, and
   it counts affected descendants, not the ids you passed.
+- **An `AUTO` label can never be a parent** - `Cannot create or move a child under an AUTO
+  label, even when it is disabled.` Turning its schedule off does not make it a valid
+  destination, so check the intended parent's `labelType` with `query_labels` `action=detail`
+  before creating a child or moving one.
 - **Manual creation returns no ids.** Look the label up by name, parent and shops before you act
   on it.
 - **`AUTO` and `RULE` submission is not completion.** The scheduled or background association
   work finishes later; do not report the label as populated.
 - **Read back after a partial or unknown result.** Report done, rejected and unverified
   separately, keep the returned reason and request id, and answer in the user's language.
+
+## Not verified against a live server
+
+This skill was written from the server source on `pre`; the label tools are not on the released
+server yet and none of the behaviour below was exercised against a live tenant. Every limit and
+message quoted here comes from the code. Where the code and the tool description disagree, this
+skill follows the code and says so.

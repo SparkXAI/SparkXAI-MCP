@@ -7,10 +7,23 @@ description: >-
   budget adjustment, AI auto-adjustment, pause/enable records, operation audit,
   modification timeline, ad adjustment log
 metadata:
-  version: 1.3.10
+  version: 1.3.11
 ---
 
 # Query Operation Log Skill
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## MCP Tool
 
@@ -24,7 +37,7 @@ Profile, tenant, and user scope are resolved from the authenticated bearer token
 
 ## Platform-Wide Rules
 
-**Before using this tool, read [`references/platform-notes.md`](references/platform-notes.md)** — it covers auth flow, permission scopes, error handling, pagination/date-limit tables, currency rules, the tool-selection decision tree, and implicit inference rules shared across all 3 read tools. That file ships inside this same skill folder, so it travels with this skill regardless of how it's packaged/installed. This SKILL.md only covers what's specific to `get_operation_log`.
+**Before using this tool, read the index [`references/platform-notes.md`](references/platform-notes.md)** and open the topic file you need — together they cover auth flow, permission scopes, error handling, pagination/date-limit tables, currency rules, the tool-selection decision tree, and implicit inference rules shared across all 3 read tools. That file ships inside this same skill folder, so it travels with this skill regardless of how it's packaged/installed. This SKILL.md only covers what's specific to `get_operation_log`.
 
 ## ⚠️ Two Pagination Modes (decided by `entities`)
 
@@ -71,8 +84,83 @@ dropped. If an exact count matters, narrow the window until it fits in one page,
 - `truncated=true` means more matched than could be returned. **You cannot page.** Handle it in this order:
   1. **Prefer steering the user to a single entity.** If they really only care about one kind of change ("just budget changes", "just campaign pause/enable"), guide them to narrow `entities` to a single non-`aiGroup` entity → this switches to Mode A, where you can page through the complete set. Only do this when it matches the user's actual intent; if they genuinely want the full cross-entity history, don't silently narrow — say the result is a partial view.
   2. **Split the date range** into non-overlapping sub-windows and recurse (see "Getting a Complete Count" below).
-  3. **Add filters** (`resourceIds`/`actionType`/`operationType`/`changeBy`) as a last resort — this changes *what* you're searching for, so flag the result as partial when you do.
-  4. `aiGroup` is inherently limit-only (but its 10,000 cap is usually enough for a window).
+  3. **Exclude label noise first.** When most rows are `Campaign Label Changed` / `AdGroup Label Changed` and the user did not ask about labels, exclude them with `operationType` NOT_IN - this does not change the question. It does skip managed-group logs, so fetch those in a separate `aiGroup` call (see "Excluding noise and getting a pageable query" below).
+  4. **Add other filters** (`resourceIds`/`actionType`/`operationType` IN/`changeBy`) as a last resort — this changes *what* you're searching for, so flag the result as partial when you do. Any `actionType` / `operationType` filter also skips managed-group logs.
+  5. `aiGroup` is inherently limit-only (but its 10,000 cap is usually enough for a window).
+
+**The response proposes steps 1 and 3 for you.** When the result is incomplete, `meta.actions`
+carries ready-to-submit variants of your own call — `arguments` complete, nothing to assemble:
+
+| `rel` | When it appears | What it is |
+|---|---|---|
+| `split` | limit-only **and** `truncated`, with **two or more** entities resolved — the server fills in the defaults, so an omitted `entities` can still produce these | one action per non-`aiGroup` entity, each `entities: ["<one>"]` with `page` dropped. Step 1, already built |
+| `split` to `entities: ["aiGroup"]` | `aiGroup` is among the entities **and** at least one ad entity is too, the aiGroup source filter is available, and either the call was truncated or an `actionType` / `operationType` filter pushed aiGroup out | the separate managed-group call. It drops `page`, `actionType`, `operationType` and `changeField`, and keeps `pageSize`, `campaignTypes`, `targetTypes`, `placementTypes` |
+| `narrow` | the result is incomplete (`truncated` **or** `hasNextPage`) and one `operationType` is **≥ 80%** of the returned ad-log rows, counted over **at least 20** of them | your call with that type excluded. Step 3 — but for whatever actually dominates, not only label noise |
+
+Three things to keep straight:
+
+- **A single-entity `split` is not promised to be pageable.** `portfolio` and `target` operations
+  sit in two log branches, and so does `adGroup` without an `operationType` filter; the action's own
+  `reason` says so. If that call still comes back limit-only, narrow `operationType` as well.
+- **`narrow` respects the operator you sent.** No filter → it builds `NOT_IN [type]`; an existing
+  `NOT_IN` → it appends; an existing `IN` containing that type → it removes it. Any other operator,
+  or a removal that would empty the list, produces **no action at all** — so the absence of `narrow`
+  is not evidence that nothing dominates.
+- **`narrow` is still an ad-log filter**, so following it skips managed-group logs. Its `reason` says
+  so and points at the `aiGroup` split when one was generated.
+
+An action is a suggestion, not a verdict: `split` and `narrow` both change what a single call
+covers, so when you follow one, say which part of the history you actually retrieved.
+
+## Excluding noise and getting a pageable query
+
+`actionType` and `operationType` accept `NOT_IN` as well as `IN`:
+
+    "operationType": {"operator": "NOT_IN", "values": ["Campaign Label Changed"]}
+
+`NOT_IN` means "every operation type except these", intersected with your `entities`. The
+values are the same closed enum as `IN` (an unknown value is rejected and the error lists the
+valid ones), and matching is case-insensitive. `changeBy` does not accept `NOT_IN`.
+
+**Label changes can bury everything else.** `Campaign Label Changed` / `AdGroup Label Changed`
+rows can fill a 1,000-row call on their own. Excluding them does not narrow the user's question
+unless the user asked about labels, so exclude them by default for budget, bid, status and
+"what changed" questions, and say that label changes were left out.
+
+**Which single entity pages.** One entity in `entities` is necessary but not sufficient: the
+operation types left after your filters must all sit in one downstream branch.
+
+| `entities` | Pages by default? | Make it pageable |
+|---|---|---|
+| `campaign`, `placement`, `profile`, `productAd` | yes | - |
+| `adGroup` | no - `AdGroup Added` is also logged on the campaign branch | `operationType` NOT_IN `["AdGroup Added"]`; fetch `AdGroup Added` in a separate IN call |
+| `target` | no - `AudienceId Changed` and `AudienceBidPercentage Changed` are campaign-branch | `operationType` NOT_IN those two; fetch the two in a separate IN call |
+| `portfolio` | no - `Portfolio Changed` (campaign membership) is campaign-branch | `operationType` NOT_IN `["Portfolio Changed"]`, plus a separate IN `["Portfolio Changed"]` call |
+| `aiGroup`, several entities, or omitted | never | limit-only; split dates (see "Getting a Complete Count") |
+
+An IN list that stays inside one branch also pages - for example `entities: ["campaign"]` with
+`operationType` IN `["DailyBudget Increased", "DailyBudget Decreased"]`. Always confirm from the
+response: `page` / `hasNextPage` means paging, `limit` / `truncated` means it does not.
+
+**Any `actionType` / `operationType` filter drops managed-group logs** (`meta.hint`: "Filtering
+by operationType applies to ad logs only. aiGroup logs were skipped."). So a complete "what
+changed" pull is two kinds of query, never one:
+
+1. Ad logs: one call per entity you need, each pageable per the table, with label noise
+   excluded; loop `page` while `hasNextPage=true` (`pageSize` up to 1,000).
+2. Managed-group logs: `entities: ["aiGroup"]` with **no** `actionType` / `operationType`
+   (`pageSize` up to 10,000, limit-only); filter the returned rows yourself. If
+   `truncated=true`, split the date range (see "Getting a Complete Count").
+
+AI's own bid and budget edits on campaigns are ad logs (`changeBy` IN `["ai"]`); the `aiGroup`
+query returns managed-group changes.
+
+```json
+{"profileIds": [4404871489220462], "dateStart": "2026-12-01", "dateEnd": "2026-12-03",
+ "entities": ["campaign"],
+ "operationType": {"operator": "NOT_IN", "values": ["Campaign Label Changed"]},
+ "pageSize": 1000, "page": 1, "userContext": "Campaign changes except label noise"}
+```
 
 ## When to Use
 
@@ -138,7 +226,7 @@ bid range or rule configuration as proof of the ceiling or trigger that applied 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
 | profileIds | array[long] | **Yes** | — | Profile IDs from `get_user_authorized_context` -> `profiles[].profileId`. **All must be authorized** — one unauthorized value fails the whole call; there is no silent intersection |
-| dateStart | string | **Yes** | — | Start date `YYYY-MM-DD`. Max span vs `dateEnd` is 90 inclusive calendar days (see platform-notes.md for the precise off-by-one-safe definition); cannot be more than 15 months before today |
+| dateStart | string | **Yes** | — | Start date `YYYY-MM-DD`. Max span vs `dateEnd` is 90 inclusive calendar days (see `references/platform-notes/dates-and-timezones.md` for the precise off-by-one-safe definition); cannot be more than 15 months before today |
 | dateEnd | string | **Yes** | — | End date `YYYY-MM-DD` |
 | userContext | string | **Yes** | — | User's original query + reason, max 100 chars |
 | entities | array[string] | No | all eight entity types | Entity type filter. Unknown values (incl. `keyword`, `audience`, `productLine`) are rejected with `invalid_params`, and the error lists the valid values. See [field-reference.md](references/field-reference.md) -> entities |
@@ -146,8 +234,8 @@ bid range or rule configuration as proof of the ceiling or trigger that applied 
 | changeBy | object | No | — | Operator filter (see below) |
 | changeField | string | No | — | **Exact** raw `changeField` value, e.g. `servingStatus` or `dailyBudget` — the same string the response rows carry, so read one off a row and feed it back. Exact match, not a prefix or pattern. **Requires explicit `entities` that exclude `aiGroup`**; a blank string is rejected. Narrower than `operationType`: it targets the field that changed rather than the kind of change |
 | operationSources | array[string] | No | — | Channel filter: `PAGE` / `MCP` / `FEISHU`, case-insensitive. Omit it or pass `[]` for no filter. **Read "`operationSources` - the channel filter" below before using it**: it behaves very differently on ad logs and managed-group logs, and two of the three values currently return nothing |
-| actionType | object | No | — | Action type filter — coarse-grained (see below). ⚠️ **Only use values from the [actionType enum table](references/field-reference.md#actiontype)** — do not invent or guess values |
-| operationType | object | No | — | Operation type filter — fine-grained (see below). ⚠️ **Only use values from the [complete operationType table](references/field-reference.md#complete-operationtype-values-by-entity)** — do not invent or guess values |
+| actionType | object | No | — | Action type filter — coarse-grained (see below). `operator` is `IN` or `NOT_IN`; values are case-insensitive. Any value skips managed-group logs. ⚠️ **Only use values from the [actionType enum table](references/field-reference.md#actiontype)** — do not invent or guess values |
+| operationType | object | No | — | Operation type filter — fine-grained (see below). `operator` is `IN` or `NOT_IN`, e.g. `{"operator": "NOT_IN", "values": ["Campaign Label Changed"]}`; values are case-insensitive. Any value skips managed-group logs. ⚠️ **Only use values from the [complete operationType table](references/field-reference.md#complete-operationtype-values-by-entity)** — do not invent or guess values |
 
 > **Recommended strategy**: when unsure which exact `operationType` values to use, first query with `actionType` (coarse-grained) to explore results and identify the specific `operationType` values appearing in the returned rows, then follow up with `operationType` (fine-grained) for precise filtering.
 | campaignTypes | array[string] | No | — | Campaign type filter |
@@ -321,7 +409,7 @@ The MCP layer does no conversion; this is how the log data itself is returned.
 |---|---|---|
 | `isError` | boolean | Top level. Whether the call errored — check this before reading `rows` |
 | `toolName` | string | Top level |
-| `data.rows` | array[ChangeLogVO] | Log entries, sorted on the **raw timestamp string**. With one clock that is newest-first; across mixed clocks it is **not** a reliable chronology — see platform-notes |
+| `data.rows` | array[ChangeLogVO] | Log entries, sorted on the **raw timestamp string**. With one clock that is newest-first; across mixed clocks it is **not** a reliable chronology — see `references/platform-notes/dates-and-timezones.md` |
 | `data.rowCount` | int | Number of rows returned on this page/call |
 | `meta.page` / `meta.pageSize` | int | **Mode A only.** Current page and page size |
 | `meta.hasNextPage` | boolean | **Mode A only.** `true` → fetch `page+1` to continue; loop until `false` for the complete set. (Semantically equivalent to Mode B's `truncated`) |
@@ -409,16 +497,16 @@ managed groups, AI's hourly `currentBudget` rows also land under `Budget Increas
 
 ## Notes
 
-- **`operationType` and `actionType` are closed enums** — you MUST only use values listed in [`references/field-reference.md`](references/field-reference.md). Never invent, guess, or interpolate values. If unsure whether a value exists, consult the reference table before sending the request. Values are English display strings (e.g. `"DailyBudget Increased"`, `"Campaign Paused"`) — pass them exactly as listed, case-sensitive
+- **`operationType` and `actionType` are closed enums** — you MUST only use values listed in [`references/field-reference.md`](references/field-reference.md). Never invent, guess, or interpolate values. If unsure whether a value exists, consult the reference table before sending the request. Values are English display strings (e.g. `"DailyBudget Increased"`, `"Campaign Paused"`) — spell them as listed; matching is case-insensitive
 - `dateStart`/`dateEnd` request params use `YYYY-MM-DD`; `createdDate` in returned rows is a full timestamp — **but its timezone varies** (SP/SB `aiGroup` = UTC, SD `aiGroup` = the downstream DB's timezone and therefore unknown; ad entities = store-local for one `profileId`, UTC for several). Always label the zone, never merge single- and multi-profile results, and treat a mixed-entity result as not reliably chronological. See "createdDate Timezone" above
 - `dateEnd` must be equal to or later than `dateStart`
 - Max date span is 90 days, max lookback is 15 months — these are hard limits, not auto-truncation. Split longer windows into multiple calls
-- **Pagination has two modes (decided by `entities`)**: a single non-`aiGroup` entity → real pagination (`page` + `pageSize`, loop until `hasNextPage=false`); multi-entity or `aiGroup`-only → limit-only (`pageSize` caps the call, max 1,000 / `aiGroup` 10,000, check `truncated`). For a complete count in limit-only mode, prefer steering to a single entity, otherwise use the non-overlapping date-split procedure above
+- **Pagination has two modes (decided by `entities`)**: a single non-`aiGroup` entity whose operation types stay in one downstream branch → real pagination (`page` + `pageSize`, loop until `hasNextPage=false`; `adGroup`, `target` and `portfolio` need an `operationType` NOT_IN first - see "Excluding noise and getting a pageable query"); multi-entity or `aiGroup`-only → limit-only (`pageSize` caps the call, max 1,000 / `aiGroup` 10,000, check `truncated`). For a complete count in limit-only mode, prefer steering to a single entity, otherwise use the non-overlapping date-split procedure above
 - When `entities` is not specified, the server queries all eight entity types - `portfolio`, `campaign`, `profile`, `aiGroup`, `productAd`, `adGroup`, `target`, `placement`
 - `profileIds` is **required**. Always call `get_user_authorized_context` first. If the user doesn't name a store, pass all authorized `profileIds` — but note this also switches ad-entity timestamps to UTC (see above)
 - **Every requested `profileId` must be authorized** — one bad value fails the whole call (`Requested profileIds contain unauthorized values`); nothing is silently dropped
 - An out-of-range `pageSize` (≤0, or over the max: 1,000, or 10,000 for `aiGroup`-only) or a `page` ≤ 0 is an **error** (`invalid_params`), not clamped — the same as `get_ads_perf`/`get_entity_metadata`; floor any computed value at 1
-- `changeBy`, `actionType`, and `operationType` must be passed as objects with explicit `operator`/`values` (not bare arrays). **Incomplete filters are rejected with `invalid_params`** (no longer silently ignored): a missing `operator`, or `values` that is `null` / an empty array / all-`null`, all fail — build the full `{"operator": "IN", "values": [...]}` object or omit the filter entirely.
+- `changeBy`, `actionType`, and `operationType` must be passed as objects with explicit `operator`/`values` (not bare arrays). **Incomplete filters are rejected with `invalid_params`** (no longer silently ignored): a missing `operator`, or `values` that is `null` / an empty array / all-`null`, all fail — build the full `{"operator": "IN", "values": [...]}` object (`NOT_IN` for `actionType` / `operationType`) or omit the filter entirely.
 - **`resourceIds` is strictly validated too**: each item must be an object with `idEntity` and an `ids` array of numbers — a missing `idEntity`, a non-numeric ID, or a non-array `ids` returns `invalid_params` (previously such items were silently dropped, e.g. "3 IDs requested, only 2 queried"). **Exception:** an explicit `ids: null` is a *reserved* value meaning "no ID restriction" (different from `[]`, which means the scope genuinely has no results) — it is accepted, not rejected.
 - To find a resource by name (campaign name, keyword text, ASIN) rather than ID, resolve it first via `get_entity_metadata`, then pass the ID into `resourceIds`
 - No server-side aggregation (`groupBy`) — aggregate client-side after pulling rows, splitting non-overlapping date windows whenever `truncated=true`
@@ -431,7 +519,7 @@ managed groups, AI's hourly `currentBudget` rows also land under `Budget Increas
 
 - Shared cross-tool behavior (auth, errors, pagination, dates, currency, decision tree, inference rules): [`references/platform-notes.md`](references/platform-notes.md)
 - Field dictionary (parameter enums, ChangeLogVO fields): [`references/field-reference.md`](references/field-reference.md)
-- Enum i18n (ZH/EN/JA display labels for changeBy, actionType, operationType, entity — use this when presenting log entries to the user or translating between API values and localized display text): [`references/enum-i18n.md`](references/enum-i18n.md)
+- Enum i18n (ZH/EN/JA display labels for changeBy, actionType, operationType, entity — use this when presenting log entries to the user or translating between API values and localized display text): [`references/log-enum-i18n.md`](references/log-enum-i18n.md)
 - Query examples:
   - [AI bid adjustment records (and how to broaden to all AI ops)](references/example-ai-bid-changes.md)
   - [All bid-change operations on a specific campaign](references/example-campaign-operations.md)

@@ -1,3 +1,4 @@
+<!-- Generated from docs/skill/shared-references/managed-group-write.md; edit the source, not this copy. -->
 # Platform notes - managed-group write tools
 
 Shared behavior for the managed-group write tools (`create_sd_ai_managed_group`,
@@ -71,7 +72,11 @@ silently and never present it as if it took effect.**
 ## Auth & scope
 
 - Authenticate via bearer token. Always call `get_user_authorized_context` first to
-  get authorized `profileId`s; pass only an authorized one.
+  get authorized `profileId`s; pass only an authorized one. Its response also lists
+  `capabilities` - the tools **this connection can actually see**. If a write tool you need
+  is not in that list, say it is unavailable here instead of calling it and relaying the
+  error. (Its `intentRoutes` entries are templates with `<...>` placeholders, not calls you
+  can submit as they are - unlike `meta.actions`.)
 - `tenantId` / `userId` / `userName` are injected server-side from the token - never
   pass or fabricate them.
 - Writes require `amazon_sa_managed_group:write`. **Delete requires
@@ -138,7 +143,9 @@ assume it always will be.
 
 ## Non-idempotent + 30s timeout
 
-Create and SP/SB save are **non-idempotent** - each call creates/changes state. The
+Create and SP/SB save are **non-idempotent** - each call creates/changes state, and so is an
+**SD edit that changes a value relatively** rather than setting it outright: repeating it
+applies the change again. The
 downstream call can take up to ~30s; on timeout the operation may already have
 applied. **Always verify with a `get_entity_metadata(profileIds=[...],
 entity='aiGroup', userContext='...')` read before retrying** - a blind retry can
@@ -152,6 +159,30 @@ on an AI-running group can be silently skipped downstream. After any write, read
 group back with `get_entity_metadata(profileIds=[...], entity='aiGroup',
 userContext='...')` and confirm the fields you set actually took the values you
 expected.
+
+**The response hands you that read-back call.** After a successful write, `meta.actions` carries
+one `{"rel": "readBack", "tool": "get_entity_metadata", "arguments": {...}}` entry, and its
+`arguments` are complete - submit them as they are instead of assembling the query yourself.
+It is a read; it still does not need the user's confirmation, and it never writes.
+
+| Tool | `readBack` |
+|---|---|
+| `edit_sd_ai_managed_group` | yes, on all four success paths - rename, template, bulk and ordinary edit |
+| `save_sp_sb_ai_managed_group` | yes on **edit**: bulk (`operation` set, over `ids`), template edit and ordinary edit. **No** on create |
+| `create_sd_ai_managed_group` | **no** |
+| `delete_ai_managed_group` | yes, on both SP/SB and SD. Its `reason` says the group should no longer be returned **or** should no longer be active - it does not promise an empty result, so don't treat "still listed" as proof the delete failed |
+| `save_sp_sb_ai_group_schedule` | yes, pointing at `entity: 'aiGroup_schedule'` filtered to that one `aiGroupId` |
+
+**One action is one page.** It carries no `page` and its `pageSize` is `min(number of ids, 500)`,
+so a bulk edit over 500 groups comes back truncated - follow the `next` action while
+`meta.hasNextPage` is true, and tick off each `aiGroupId` you sent against the rows you actually
+received. Any group you never saw is **unconfirmed**, not "fine".
+
+Creating a group never produces one: the downstream service does not return the new id, so
+there is nothing to read back - find the new group yourself. A failed write is an error
+envelope and carries no `readBack` either, which is exactly the ~30s timeout case above: that
+read is still yours to build. `partial_failure` is a success envelope, so the action **is**
+there - and it is the shortest way to find out which groups actually changed.
 
 ### ⚠️ Read-back returns the *currently effective* config - a missing field is not a failure
 

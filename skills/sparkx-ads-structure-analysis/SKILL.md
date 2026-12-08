@@ -10,10 +10,23 @@ description: >-
   sparkx-weekly-ads-report / sparkx-monthly-ads-report / a lighter ad-hoc analysis skill), product-level diagnosis
   (use sparkx-product-diagnosis), or search-term diagnosis (use sparkx-search-term-diagnosis).
 metadata:
-  version: 1.1.8
+  version: 1.1.9
 ---
 
 # Ads Structure Analysis
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## Scope: This Is an Orchestration Skill, Not a New MCP Tool
 
@@ -24,13 +37,26 @@ This skill does **not** map to a single MCP tool of its own — it orchestrates 
 
 > **Dependency — install these two base skills alongside this one:** `sparkx-query-ads-performance`, `sparkx-query-entity-metadata`. Skills install as sibling directories under your current agent's skills root (`.claude/skills/<name>/` for Claude Code; the equivalent root for other agents — see the installation notes in [README](../README.md)), which is exactly what the `../query-.../…` links above (and elsewhere in this doc) resolve against — if a base skill isn't installed there, those links won't resolve and this skill can't run. Install both first.
 
-**Read those two SKILL.md files first** (parameter formats, field-naming rules, the Ratio Metric Display Rule) plus [`references/platform-notes.md`](references/platform-notes.md) (auth flow, error handling, pagination, date-range limits, currency rules). This document only covers logic specific to structural analysis; it doesn't repeat what the base skills already document.
+**Read those two SKILL.md files first** (parameter formats, field-naming rules, the Ratio Metric Display Rule) plus the index [`references/platform-notes.md`](references/platform-notes.md) and the topic file you need (auth flow, error handling, pagination, date-range limits, currency rules). This document only covers logic specific to structural analysis; it doesn't repeat what the base skills already document.
 
 Rewritten against the new tool's conventions from the start — carries forward the same discipline established across `sparkx-weekly-ads-report`/`sparkx-monthly-ads-report`: full `profileIds` resolution rules, currency-aware thresholds, output-language adaptivity, disclosed sampling fallback, and zero-denominator handling.
 
+## Not this skill? Go here
+
+| The user asks | Go to |
+|---|---|
+| A routine weekly or monthly recap | `sparkx-weekly-ads-report` / `sparkx-monthly-ads-report` |
+| Product-level diagnosis | `sparkx-product-diagnosis` |
+| Keyword / search-term diagnosis | `sparkx-search-term-diagnosis` |
+| Why one campaign's ACOS moved (single-campaign root cause) | `sparkx-query-ads-performance` -> `references/example-acos-root-cause-investigation.md` |
+| Budget used or left today, which campaigns are capped and since when | `sparkx-query-entity-metadata` -> `references/budget-usage.md` (flat budget fields on `entity=campaign`, no dates; dates only for out-of-budget timing) |
+| Today so far, spend by hour, which hours convert | `sparkx-query-ads-performance` -> `references/example-hourly-ams.md` |
+| Who changed what, bid / budget / status change history | `sparkx-query-operation-log` |
+| Carrying out a bid, budget, status or negative change | `sparkx-edit-ads` (preview and confirmation first) |
+
 ## Output Language: Always Match the User, Never Hard-Code Chinese or English
 
-**The worked examples and output templates below are written in Chinese** (matching this product's primary customer base), but they are **structural illustrations, not literal text to copy verbatim**. Generate the actual report in whatever language the user asked in. When calling `get_ads_perf`, also set the `language` parameter (`zh`/`en`/`ja`) to match the customer's language. **`get_entity_metadata` has no `language` parameter** — it's not in that tool's documented parameter list. Localize its enum values using the returned `{field}Text` companion fields, or `sparkx-query-entity-metadata`'s own [`enum-i18n.md`](../sparkx-query-entity-metadata/references/enum-i18n.md) if a given enum has no `Text` companion — don't pass `language` to `get_entity_metadata` expecting it to have the same effect as on `get_ads_perf`.
+**The worked examples and output templates below are written in Chinese** (matching this product's primary customer base), but they are **structural illustrations, not literal text to copy verbatim**. Generate the actual report in whatever language the user asked in. When calling `get_ads_perf`, also set the `language` parameter (`zh`/`en`/`ja`) to match the customer's language. **`get_entity_metadata` has no `language` parameter** — it's not in that tool's documented parameter list. Localize its enum values using the returned `{field}Text` companion fields, or `sparkx-query-entity-metadata`'s own [`metadata-enum-i18n.md`](../sparkx-query-entity-metadata/references/metadata-enum-i18n.md) if a given enum has no `Text` companion — don't pass `language` to `get_entity_metadata` expecting it to have the same effect as on `get_ads_perf`.
 
 ## When to Use
 
@@ -96,7 +122,7 @@ Constraints you must respect and disclose:
 - **Campaign level only.** There is no hourly adGroup / target / placement / ASIN data — `timeGranularity: hourly` on any other entity is a hard error. So an hourly breakdown cannot be crossed with `portfolio` or `marketplace` beyond what campaign-level `select` fields give you.
 - **7-day window per call, not 30 or 90.** This breaks the skill's default trailing-30-day window: either narrow to ≤7 days, or split the requested window into contiguous ≤7-day calls and aggregate hour-of-day across all chunks. Call it a **sample** only when you deliberately cover a subset (for example, the latest 14 of 30 days), and disclose that subset. If every day is covered by non-overlapping chunks, describe it as a split full-window query, not sampling.
 - **Averaging**: divide each hour's totals by the number of *days* covered, not the number of rows.
-- **No AI columns.** Hourly campaign data returns the four AI metrics as placeholders with no usable value (`0` or `null` by server version), so an hour-of-day table cannot split AI-managed vs manual spend; leave AI columns out and say so if the user asks.
+- **No AI columns.** Hourly campaign data returns the four AI metrics as placeholders with no usable value (`null`, or `0` from older server versions), so an hour-of-day table cannot split AI-managed vs manual spend; leave AI columns out and say so if the user asks.
 - **Recent hours are provisional, not missing.** Hourly rows appear ~2 hours after the hour ends, but conversions are backfilled onto them afterwards, and **when an hour stops changing is undocumented** — conversions attach to the click hour for as long as the ad type's attribution window runs (7-14 days), so do not quote any single settling figure. Label the trailing hours provisional, say the final window can't be confirmed, and re-pull before treating them as final, rather than reporting a fake evening collapse.
 - **Hour labels are store-local** (the profile's IANA `timezone` from `get_user_authorized_context`, not UTC - see `sparkx-query-ads-performance`'s hourly/AMS example). Say so when you name an hour, and treat a daylight-saving changeover day as ambiguous.
 
@@ -118,7 +144,7 @@ aggressive it should be", not "set 8pm to -40%". When the user wants a specific 
 say plainly that it has to be set in the platform, and offer the AI route as the alternative -
 don't describe an hour matrix you cannot write.
 
-A keyword × placement structural view is also possible (`factEntity: "keywordPlacement"`, SP only, hourly, ≤7 days) — see `sparkx-query-ads-performance`'s hourly/AMS example. Note its four AI metrics are placeholders with no usable value (`0` or `null` by server version), so don't put AI columns in that table.
+A keyword × placement structural view is also possible (`factEntity: "keywordPlacement"`, SP only, hourly, ≤7 days) — see `sparkx-query-ads-performance`'s hourly/AMS example. Note its four AI metrics are placeholders with no usable value (`null`, or `0` from older server versions), so don't put AI columns in that table.
 
 **`campaignTier`** — campaigns ranked by spend and cut into five bands, to see whether efficiency
 changes with campaign size ("头部活动是不是最差的", "长尾要不要清"). Not a native field: pull
@@ -383,108 +409,14 @@ Amazon's anyway. So:
   asked for, add a separate key for the Amazon id rather than gluing both into one string.
 
 Full convention, including the managed-group and product-ad exceptions:
-[`references/platform-notes.md`](references/platform-notes.md) -> "Naming things in your
+[`references/platform-notes/naming-in-answers.md`](references/platform-notes/naming-in-answers.md) -> "Naming things in your
 answer".
 
-### markdown mode
+### markdown and structured_report modes
 
-```markdown
-# 广告结构分析 · {profile_name}
-**维度**：{campaignType / marketplace / portfolio / dayOfWeek / hourOfDay / campaignTier}
-**周期**：{dateStart} ~ {dateEnd}
-{If conversion figures for the window are still maturing, or a section is based on a partial sample, note it here}
-
-## 一、结构占比
-
-| 分段 | 花费占比 | 销售额占比 | ACOS | ROAS | CPA |
-|---|---|---|---|---|---|
-| SP | {pct} | {pct} | {acos}% | {roas} | {cpa} |
-| SB | ... | ... | ... | ... | ... |
-| SD | ... | ... | ... | ... | ... |
-
-{仅当 includeTrend=true 时展示——按周展示每个分段的 ACOS/CPA 走势，不只是期末快照}
-
-### 分段周度趋势（ACOS / CPA）
-
-| 分段 | 第1周 | 第2周 | 第3周 | 第4周 | ... |
-|---|---|---|---|---|---|
-| SP · ACOS | {pct}% | ... | ... | ... | ... |
-| SP · CPA | {value} | ... | ... | ... | ... |
-| SB · ACOS | ... | ... | ... | ... | ... |
-| SB · CPA | ... | ... | ... | ... | ... |
-
-{如果某个分段的趋势中途有明显变化，单独点出来，不要让期末快照把这个变化平均掉}
-
-## 二、结构失衡诊断
-
-- **过度投入/表现不佳**：{segment} — 花费占比 {pct}，销售额占比仅 {pct}，ACOS 比账户均值差 {pct}
-- **投入不足/表现优秀**：{segment} — ...
-
-{Segments below the 2% spend-share floor: mention briefly as "too small to be structurally significant," don't over-analyze}
-
-{仅当 breakdownBy=campaignTier：}
-
-### 活动分层（按花费五档）
-
-| 档位 | 活动数 | 花费占比 | ACOS | CPC | CVR | 客单价 |
-|---|---|---|---|---|---|---|
-| A（头部） | ... | ... | ... | ... | ... | ... |
-| ... | ... | ... | ... | ... | ... | ... |
-| E（长尾） | ... | ... | ... | ... | ... | ... |
-
-**形态**：{平坦 / 头部最差 / 长尾最差 / 中间最差 / 无法判断（活动少于 5 个 / 有效档位不足 3 个 / 有档位花费占比 ≥2% 却没有销售额）}，极差 {x}pt → {对应动作}
-{有花费但没出单的档位单独列一行：档位、花费、花费占比}
-{若最好和最差的有效档分别被不同用途主导（各占本档花费 ≥60%）：写“差距主要来自活动用途（如品牌词 vs 加投词），不是活动大小”，形态只作背景，并按用途重新切一次}
-{空档或零销售档在表中标“—”，不参与极差和最差档判断}
-**碎片化**：每个有花费的活动平均 {n} 次标准化 30 天点击；中位数 {n}，P25
-{n}。超过 200：{count} 个（{pct}，占花费 {spendShare}）；100-200：{count}
-个（{pct}，占花费 {spendShare}）；不足 100：{count} 个（{pct}，占花费
-{spendShare}）。
-
-| 需要继续观察的活动（标准化 30 天点击 <100） | 点击 | 花费 |
-|---|---:|---:|
-| ... | ... | ... |
-
-启用但零花费的活动 {m} 个（占启用活动 {pct}），待排查原因（新建、未到开始日期、
-缺货或不可投放、出价或预算过低），不直接建议归档。
-
-## 三、{子场景标题，若有 subScenario}
-
-{spDeepDive: manual vs auto targeting 对比表；sbNtb: NTB 指标专区；weekdayWeekend: 工作日 vs 周末对比表}
-
-## 四、结构调整建议
-
-1. **{action}** {target}
-   - 依据：{data}
-2. ...
-
----
-_生成时间：{timestamp} · 数据源：SparkX AI MCP · Skill: sparkx-ads-structure-analysis v{version}_
-```
-
-### structured_report mode
-
-```json
-{
-  "dimension": "campaignType",
-  "period": {"start": "...", "end": "..."},
-  "dataFreshnessWarning": null,
-  "segments": [{"segment": "...", "spendShare": ..., "salesShare": ..., "acos": ..., "roas": ..., "cpa": ..., "tooSmallToAnalyze": false}],
-  "trend": null,
-  "imbalances": [{"segment": "...", "type": "overinvested|underinvested", "evidence": "..."}],
-  "subScenario": null,
-  "campaignSample": {"clicksPerCampaign30d": 0, "medianClicks30d": 0, "p25Clicks30d": 0, "buckets": [{"level": "sufficient|limited|observe", "campaigns": 0, "campaignShare": 0, "spendShare": 0}], "observeCampaigns": [{"campaign": "...", "amazonCampaignId": null, "clicks30d": 0, "spend": 0}], "zeroSpendEnabled": 0, "zeroSpendShare": 0},
-  "campaignTier": null,
-  "recommendations": [{"priority": 1, "action": "...", "target": "...", "evidence": "..."}]
-}
-```
-`"campaignTier"` is `null` unless `breakdownBy=campaignTier`; then it is
-`{"tiers": [{"band": "A", "campaigns": 12, "spend": 2140.5, "sales": 8808.6, "spendShare": 0.21, "acos": 24.3, "cpc": 1.12, "cvr": 9.4, "orderValue": 49.1, "valid": true, "invalidReason": null}], "shape": "flat|headWorst|tailWorst|middleWorst|notJudged", "notJudgedReason": null, "functionGap": null, "spreadPp": null, "tailGapPp": null, "fragmentation": {"clicksPerCampaign30d": 0, "medianClicks30d": 0, "p25Clicks30d": 0, "buckets": [{"level": "sufficient|limited|observe", "campaigns": 0, "campaignShare": 0, "spendShare": 0}], "observeCampaigns": [{"campaign": "...", "amazonCampaignId": null, "clicks30d": 0, "spend": 0}], "zeroSpendEnabled": 0, "zeroSpendShare": 0}}`
-- one entry per band A-E, empty bands included with `campaigns: 0` and `valid: false`; `invalidReason` is `empty` (no campaigns) or `zeroSales` (spend but no sales), `null` for a valid band; `functionGap` is `null` unless the best and worst valid bands are each dominated by a different function, then `{"bestBand": "A", "bestFunction": "...", "worstBand": "B", "worstFunction": "...", "source": "campaignType|targetingType|namingConvention"}` (`namingConvention` only after the user confirmed it); `notJudgedReason` is `null` unless `shape` is `notJudged`, then `tooFewCampaigns`, `insufficientValidBands` or `materialZeroSalesBand` (a zero-sales band with 2% or more of spend); undefined
-ratios are `null`, never 0. Units: `acos` and `cvr` in percent (×100, like the tool's own fields), `spendShare`, `campaignShare` and `zeroSpendShare` as fractions, `cpc`, `spend` and `orderValue` in the report's currency. In this mode `segments` holds the same five bands.
-`campaignSample` is populated on every run from Step 2d. When `campaignTier` is also present,
-its `fragmentation` value must be identical to `campaignSample`, not a separately recomputed result.
-`"trend"` is `null` when `includeTrend=false`; otherwise it's `[{"segment": "...", "weekly": [{"weekStart": "...", "acos": ..., "cpa": ...}]}]` — one entry per segment, each with its own array of weekly points.
+Both output templates (the markdown report and the `structured_report` JSON, with the rules for
+each field) are in [`references/output-templates.md`](references/output-templates.md). Read it
+when you write the report, after the data is in.
 
 ## Data Boundaries
 
@@ -518,8 +450,6 @@ Follows the shared error envelope used by both underlying tools (`isError`/`erro
 
 ## Not Covered by This Skill
 
-- Periodic WoW/MoM cadence recaps → `sparkx-weekly-ads-report` / `sparkx-monthly-ads-report`
+The routes for questions this skill does not answer are in "Not this skill? Go here" near the top.
+
 - Creative-type (SBV) breakdown → not currently a queryable capability, see Data Boundaries
-- Product-level diagnosis → `sparkx-product-diagnosis`
-- Keyword/search-term-level diagnosis → `sparkx-search-term-diagnosis` (if installed)
-- Single-campaign root-cause investigation → [ACOS root-cause investigation example](../sparkx-query-ads-performance/references/example-acos-root-cause-investigation.md)

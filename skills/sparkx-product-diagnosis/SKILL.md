@@ -13,10 +13,23 @@ description: >-
   sparkx-weekly-ads-report / sparkx-monthly-ads-report), or an SQP audit of share and conversion
   against the market (use sparkx-sqp-insight).
 metadata:
-  version: 1.2.6
+  version: 1.2.7
 ---
 
 # Product Diagnosis
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## Scope: This Is an Orchestration Skill, Not a New MCP Tool
 
@@ -32,9 +45,21 @@ This skill does **not** map to a single MCP tool of its own — it orchestrates 
 
 Rewritten against the new tool's conventions from the start — carries forward the discipline established across `sparkx-weekly-ads-report`/`sparkx-monthly-ads-report`/`sparkx-ads-structure-analysis`: full `profileIds` resolution rules, currency-aware thresholds, output-language adaptivity, disclosed sampling fallback, and zero-denominator handling.
 
+## Not this skill? Go here
+
+| The user asks | Go to |
+|---|---|
+| Account-wide structural share analysis | `sparkx-ads-structure-analysis` |
+| A routine weekly or monthly recap | `sparkx-weekly-ads-report` / `sparkx-monthly-ads-report` |
+| Search-term negatives and harvesting | `sparkx-search-term-diagnosis` |
+| Why one ASIN or parent ASIN underperforms | `sparkx-asin-deep-dive` |
+| SQP / ABA search demand for these products | `sparkx-query-market-data` / `sparkx-sqp-insight` |
+| Budget used or left today, which campaigns are capped and since when | `sparkx-query-entity-metadata` -> `references/budget-usage.md` (flat budget fields on `entity=campaign`, no dates; dates only for out-of-budget timing) |
+| Carrying out a bid, budget, status or negative change | `sparkx-edit-ads` (preview and confirmation first) |
+
 ## Output Language: Always Match the User, Never Hard-Code Chinese or English
 
-**The worked examples and output templates below are written in Chinese** (matching this product's primary customer base), but they are **structural illustrations, not literal text to copy verbatim**. Generate the actual report in whatever language the user asked in. When calling `get_ads_perf`, also set the `language` parameter (`zh`/`en`/`ja`) to match the customer's language. **`get_entity_metadata` has no `language` parameter** — it's not in that tool's documented parameter list. Localize its enum values (e.g. `asinInventoryStatus`, `asinSpEligibilityStatus`) using the returned `{field}Text` companion fields, or `sparkx-query-entity-metadata`'s **own** [`enum-i18n.md`](../sparkx-query-entity-metadata/references/enum-i18n.md) if a given enum has no `Text` companion — that tool's enum-i18n file, not `sparkx-query-ads-performance`'s, since the two don't cover an identical field set. Only fall back to `sparkx-query-ads-performance`'s [`enum-i18n.md`](../sparkx-query-ads-performance/references/enum-i18n.md) for fields that are actually `get_ads_perf` fields (e.g. when this skill's Step 2a/2b calls need enum labels). Don't pass `language` to `get_entity_metadata` expecting it to have the same effect as on `get_ads_perf`.
+**The worked examples and output templates below are written in Chinese** (matching this product's primary customer base), but they are **structural illustrations, not literal text to copy verbatim**. Generate the actual report in whatever language the user asked in. When calling `get_ads_perf`, also set the `language` parameter (`zh`/`en`/`ja`) to match the customer's language. **`get_entity_metadata` has no `language` parameter** — it's not in that tool's documented parameter list. Localize its enum values (e.g. `asinInventoryStatus`, `asinSpEligibilityStatus`) using the returned `{field}Text` companion fields, or `sparkx-query-entity-metadata`'s **own** [`metadata-enum-i18n.md`](../sparkx-query-entity-metadata/references/metadata-enum-i18n.md) if a given enum has no `Text` companion — that tool's enum-i18n file, not `sparkx-query-ads-performance`'s, since the two don't cover an identical field set. Only fall back to `sparkx-query-ads-performance`'s [`perf-enum-i18n.md`](../sparkx-query-ads-performance/references/perf-enum-i18n.md) for fields that are actually `get_ads_perf` fields (e.g. when this skill's Step 2a/2b calls need enum labels). Don't pass `language` to `get_entity_metadata` expecting it to have the same effect as on `get_ads_perf`.
 
 ## When to Use
 
@@ -175,403 +200,30 @@ Default: trailing 30 days ending yesterday (the current store-local day is still
 
 ### Step 2 · Pull Data
 
-**a. This-period ASIN performance**
-```json
-{
-  "profileIds": [4404871489220462],
-  "factEntity": "asin",
-  "dateStart": "{window start}",
-  "dateEnd": "{window end}",
-  "select": ["profile.profileId_", "asin.asin_", "asin.asinTitle_", "asin.parent_asin_"],
-  "metrics": ["Spend", "Sales", "Conversions", "ACOS", "TotalSalesAmount", "OrderCount", "TACOS", "Sessions", "BuyBoxPercentage", "UnavailabilityRate", "CustomerReturns"],
-  "orderBy": [{"field": "profile.profileId_", "direction": "ASC"}, {"field": "asin.asin_", "direction": "ASC"}],
-  "pageSize": 500,
-  "userContext": "Product diagnosis - this period's ASIN performance"
-}
-```
-**⚠️ `Spend`/`ACOS` alongside `asin`-only business metrics in one call**: `get_ads_perf`'s ASIN business metrics (`TotalSalesAmount`, `Sessions`, `BuyBoxPercentage`, etc.) are confirmed valid only on `factEntity: asin`, and so are the regular ad metrics when queried at that same `factEntity` — this is fine as one call. What's **not** fine is joining or filtering these `asin`-only business metrics against campaign/adGroup/aiGroup-level fields (see [`ad-type-dependent-metrics.md`](references/ad-type-dependent-metrics.md)) — don't add `campaign.*`/`adGroup.*` dimension fields to this call's `select`.
+Six pulls, **a** to **f**, in **two batches** - not one pass. Batch 1 (**a**, **b**, **c**,
+**d1**, **f**) covers the analysis set and is everything Step 3 needs; Step 3 then produces the
+flagged set, and only then does batch 2 (**d2**, **d3**, **e**) run, **scoped to the flagged rows
+only**. Running a-f straight through would make the batch-2 pulls scan the whole catalogue for a
+list that does not exist yet.
 
-**⚠️ Campaign-level spend is never split by ASIN.** If you also show a campaign-level figure next to an ASIN-level one, say which is which. Filtering a campaign-level query by ASIN **selects rows, it does not divide the money**: it returns the campaigns that contain that ASIN, each with its **whole** spend, including the other products in them. So campaign-level spend >= that ASIN's own spend whenever a campaign carries more than one product, and the gap is simply the other products' share — not a reconciliation error, and not something to chase. Only a campaign with exactly one ad group and one promoted product should match an ASIN figure, and even then only within T+N backfill. Label the gap when you show it; a customer seeing two numbers and no explanation will read it as a bug.
-
-**⚠️ `Sales` and `TotalSalesAmount` are two different things, both requested deliberately**: `Sales` is ad-attributed sales (the numerator context for `ACOS`, whose formula is `Spend/Sales×100`); `TotalSalesAmount` is the ASIN's total business sales including organic (the denominator for `TACOS`, whose formula is ad `Spend/TotalSalesAmount`). Don't drop either thinking the other covers it — see Step 3's zero-denominator handling, which depends on both being present.
-
-**✅ `TotalSalesAmount`/`TACOS` work on Vendor profiles too.** They are unified metrics: on a Vendor row they are computed on the shipped basis, deliberately so that Seller and Vendor rows can be summed in one query. **Do not re-query with `OrderedRevenue`/`ShippedRevenue` on seeing a Vendor profile** - that was guidance from before the metrics were unified, and it costs a round trip for nothing. (What remains Vendor-specific is the *extra* breakdown: `OrderedRevenue`/`OrderedTACOS` only under `distributorView_=MANUFACTURING`, `ShippedRevenue`/`ShippedTACOS`/`ShippedCogs`/`NetPPM` on both views.) A genuinely null `TotalSalesAmount` means no sales in the window, not a wrong field.
-
-
-Scope this call per `scope`:
-- `topN` → `orderBy` on the primary ranking metric (default `Spend` descending), `pageSize` = `max(1, min(topN, 500))` — `get_ads_perf` rejects a `pageSize` of `0`, a negative number, or anything over `500` with `invalid_params` (it does **not** clamp), so both ends need guarding: a `topN` of `0` must not become `pageSize: 0`, and if `topN > 500`, keep `pageSize: 500` and loop `page` while `hasNextPage` to collect the remainder instead of requesting an oversized page
-- `all` → fully paginate, no `orderBy` requirement, disclosed sampling fallback applies at scale
-- `specifiedAsins` → `filters: {"asin.asin_": {"in": [...]}}`, batched per "Batching Large ASIN Lists" below if the list is long
-- `underperformingOnly` → pull the full/sampled population first (Step 3-4 needs the full picture to correctly classify "underperforming" relative to the rest of the catalog), then filter to the **flagged set defined in Step 3** when presenting — don't pre-filter the query itself on a guessed threshold before you've computed both axes
-
-**`granularity=variant` overrides the above regardless of `scope`**: add `filters: {"asin.parent_asin_": "{anchored parentAsin}"}` to this call (on top of, not instead of, whatever `scope` would otherwise apply) so it returns only the anchored parent's own children — not a `topN`/`all` sweep of the whole catalog. Resolve the anchor's `parentAsin` first (per "Granularity" above) before issuing this call.
-
-**`granularity=parentAsin` also overrides the `topN` scope rule above — don't apply `orderBy`/`pageSize` at the child-ASIN query level.** Ranking by child-level `Spend` and capping `pageSize` *before* aggregating to parents produces an incomplete/wrong parent ranking — a parent whose spend is split across several children, none individually in the child-level top N, would be undercounted or missed entirely, even though its *aggregated* total might rank highly. Instead: fully paginate the child-ASIN population first (or, if that's impractical at catalog scale, fall back to a spend-ranked **child** sample per the disclosed-sampling-fallback rule — and if you do, say explicitly that the parent ranking is therefore based on a child-level sample, not the complete population), aggregate child rows into parents by `asin.parent_asin_` client-side, **then** apply `topN` to the aggregated parent-level results.
-
-**b. Prior-period ASIN performance** — same shape as (a), `dateStart`/`dateEnd` shifted to the comparison window, same `select`/`filters` so the two periods are comparable.
-
-**c. New-product identification**: `get_entity_metadata` (`entity: asin`). **`asinOpenDate` is NOT a filterable field**, so don't filter the call on it. Pull the asin metadata for the current analysis set (**fully paginate — loop `page` while `hasNextPage` is `true`; default page size is 100, so a catalog past one page silently truncates otherwise**), then read the returned `asinOpenDate` and apply the **New** cutoff **client-side**. **The cutoff is a fixed age (90 days by default), not the analysis window.** Tying it to the window was wrong in both directions: a 7-day window made almost nothing New, and a 12-month window made a year-old product New.
-
-> **⚠️ `asinOpenDate` is the SP go-live date, not the date the product was first listed.** The column behind it is `sp_open_date`, for both `asinOpenDate` and `parentAsinOpenDate`. An ASIN that sold for years and only recently started running Sponsored Products carries a recent `asinOpenDate` and would be labelled New. So call this **SP advertising age** in the output, never "listing age", and **falsify it against Step 2f's own series**: if the weeks before `asinOpenDate` already carry `TotalSalesAmount`, the product is not new - it is newly advertised. Report it as **newly advertised, not a new product** and classify it on the trend instead.
-
-> **⚠️ One ASIN returns several rows, one per SKU, each with its own `asinOpenDate`.** The child-side query is not deduplicated, so a 12-ASIN request can come back as 22 rows with three different dates for the same ASIN (some on `Inactive` SKUs). **Take the earliest `asinOpenDate` across an ASIN's rows** - that is when this ASIN first went live on SP; the later ones are re-listings of individual SKUs. Picking whichever row arrives first, or the `Active` one, gives a different answer run to run.
-
-> **⚠️ `parentAsinOpenDate` is not reproducible and must not decide a parent's New stage.** The parent side is deduplicated with `any(sp_open_date)`, which returns an arbitrary SKU's value and can differ between two identical calls. Under `granularity=parentAsin`, derive the parent's SP age as the **minimum of its children's `asinOpenDate`** instead, and say that is how it was derived. `asinOpenDate` is a datetime-with-timezone string, e.g. `"2026-06-01 00:00:00 PST"` (not `YYYYMMDD`, not `YYYY-MM-DD`; `campaignStartDate` is a string of no guaranteed shape, which is a different problem again), so parse it and mind the **PST timezone**. **Under `scope=specifiedAsins` or `granularity=variant`, scope this pull to the current analysis set** (the user's specified ASIN list, or the anchored parent's children) — don't scan the whole catalog and then tag "New" onto ASINs that aren't part of what's being analyzed.
-
-**d. Stock cover and eligibility** — **two separate pulls, in this order. Don't merge them**: Axis B's stockout check feeds the flagged set, so scoping the stock-cover pull to flagged rows would be circular (a row cannot be flagged until it has been checked, and it cannot be checked until it is flagged).
-
-- **d1 — stock cover, for the whole analysis set** (feeds Axis B, before any stage is assigned): `get_entity_metadata` (`entity: asin`), scoped to the analysis set and fully paginated. **The `select` depends on `granularity`** — the stockout gate needs the figure for the entity being classified, and under `granularity=parentAsin` that entity is the parent:
-  - `granularity=asin` / `variant` — `select: ["asin", "asinDayAvailability30", "asinInventoryStatus", "asinFbaQuantity", "asinFbmQuantity"]`
-  - `granularity=parentAsin` — `select: ["parentAsin", "parentAsinDayAvailability30", "parentAsinInventoryStatus", "parentAsinFbaQuantity", "parentAsinFbmQuantity"]`, then **deduplicate by `parentAsin`**: rows come back at child/SKU grain, so a parent with four children repeats its own figures four times. Counting those repeats, or averaging them, is not a different number — it is the same number counted several times.
-
-  **The quantities are not optional.** `asinDayAvailability30` is a projection at the window's
-  sales pace, rounded; `0` can be a few units selling fast. The out-of-stock finding in Step 3
-  keys on the **quantities and the status**, so pulling only the days figure leaves that finding
-  unexecutable.
-  Keep `select` narrow either way rather than pulling the whole row for every ASIN in the catalog.
-  ⚠️ **Do not compute the parent's available days from its children's.** They use different formulas: a parent is `floor(summedStock / summedDailyRate)` (each child contributes its own daily sales rate to the denominator), a child is `floor(stock x days / units)`. The field reference's own example gives a parent **34** days where its four children read **33 / 33 / 33 / 39** — neither the sum, the average, nor the minimum of the children reproduces it. Query the parent field.
-  ⚠️ **`asinDayAvailability30` is per ASIN, but `asinInventoryStatus` is per SKU** — the same ASIN's rows repeat one identical availability figure while their statuses differ (a real ASIN came back `Active`, `Inactive`, `Inactive`). Collapse the availability by taking any row's value, and collapse the status as **`Active` if any SKU is `Active`**: one discontinued SKU does not make the ASIN unavailable. Never average or count the repeated availability rows.
-  ⚠️ **A missing availability field means unknown, not zero.** Vendor profiles and Seller profiles without SP-API authorization omit the whole inventory group (`meta.hint` names those profileIds), and `asinDayAvailability30` / `parentAsinDayAvailability30` are also `null` when the product had no sales to project from. Say the stockout check could not be run rather than treating absence as "in stock".
-- **d2 — eligibility, for Step 3's flagged set only** (feeds Step 5's diagnostic card, not the ranking and not either axis): `asinSpEligibilityStatus`/`asinSbEligibilityStatus`/`asinSdEligibilityStatus`. This is diagnostic detail — don't pull it for the whole catalog.
-- **d3 — deleted-ASIN probe, flagged set only.** ⚠️ **`asinIsDelete` cannot be selected from `get_entity_metadata`.** It is a **filter parameter only**; it is not in that entity's output field list, and putting it in `select` is **silently ignored** (the server replies `Unknown select fields ignored: [asinIsDelete]` in `meta.hint`, and the call otherwise succeeds — so a "not deleted" conclusion drawn from its absence is worthless). Ask the question as a filter instead, in its own call:
-  ```json
-  {"entity": "asin", "filters": {"asin": {"in": ["<flagged ASINs>"]}, "asinIsDelete": 1}, "select": ["asin", "sku"]}
-  ```
-  Every ASIN that comes back is deleted; an empty result means none of them are. Rows are per SKU, so dedupe by `asin`. (The selectable `asinIsDelete` lives on the **`get_ads_perf`** side as the dimension `asin.asinIsDelete_` — a different tool with a different field set, which is why the name looks available but isn't here.)
-
-**e. Operation log for flagged ASINs** (feeds Step 5 and the promotion signal): `get_operation_log`, from 7 days before the comparison window through the end of the analysis window (split if that exceeds 90 days), `resourceIds` scoped to `campaignId`/`adGroupId` (resolve each flagged ASIN → its `campaignId`/`adGroupId` via `get_entity_metadata`'s `productAd` entity first, since `get_operation_log` takes IDs, not ASINs directly). **`resourceIds.idEntity` has no `productAd` value** (see `sparkx-query-operation-log`'s field reference) — don't resolve to `amazonAdId` and try to pass it in; use `idEntity: "campaign"`/`"adGroup"` instead.
-
-⚠️ **Those ids must be `amazonCampaignId` / `amazonAdGroupId`, not the internal `campaignId` / `adGroupId` the `productAd` entity returns.** Getting this wrong does not raise an error: with `entities` set as below, the filter simply matches nothing and you get an **empty result** that looks exactly like "nobody touched these campaigns". **Decide by the field name the value came out of, never by how long it looks** — a log row carries `entityId` (internal) and `amazonCampaignId` (Amazon) side by side, and lengths are not a contract. Magnitude is at best a smell test: if a number looks wrong for the field it is going into, re-check its source field. And treat an empty log for a busy campaign as a suspected id-type mistake before reporting it as a finding.
-
-So the resolution is **three hops, not one**, and **both** levels need their own hop:
-
-1. flagged ASIN → `get_entity_metadata` (`entity: productAd`) → internal `campaignId` **and** `adGroupId`
-2. internal `campaignId` → `get_entity_metadata` (`entity: campaign`) → **`amazonCampaignId`** (this is the same call that supplies `campaignName`, `campaignState`, `aiGroupId` and `dailyBudget`, so it is not an extra round trip)
-3. internal `adGroupId` → `get_entity_metadata` (`entity: adGroup`) → **`amazonAdGroupId`**. **Don't skip this one.** Step 2e asks for ad-group history too, and there is no ad-group equivalent hiding in the campaign rows — without this hop the `adGroup` scope is silently unfiltered.
-
-⚠️ **Always pass `entities` explicitly.** Omitting it queries **every entity type except `audience`** — portfolio, profile, aiGroup, target, placement and the rest — which is how an ASIN-scoped question comes back carrying portfolio-level rows that have nothing to do with the product. Run **three separate calls**, not one:
-- `entities: ["campaign"]` with the Amazon campaign ids
-- `entities: ["adGroup"]` with the Amazon ad-group ids
-- `entities: ["aiGroup"]` with the internal managed-group ids (below)
-
-Separate calls also restore real pagination: `page` only works when a single non-`aiGroup` entity is specified, so a combined query is limit-only. It does not fail silently — it comes back with `meta.truncated: true` and no way to page — so **check `truncated` on every response** and, when it is set, split the query (by entity, then by sub-window) rather than reporting a partial log as the whole history.
-
-⚠️ **The `productAd` resolution is far bigger than it looks, and it decides whether this step is worth running at all.** A real six-ASIN flagged set resolved to **1,556 product-ad rows across 144 campaigns**, and **one** ASIN alone sat in **120 campaigns and 177 ad groups**. So:
-- **Paginate the resolution** (`total` and `hasNextPage` are both returned) and count the distinct campaigns **per ASIN** before querying any log.
-- **Above ~20 campaigns for one ASIN, don't run the campaign-scoped log for it.** The result would be dominated by operations on campaigns that have nothing to do with this product, and presenting that as "correlated changes" is worse than presenting nothing. Say the ASIN is spread across N campaigns so campaign-level history isn't attributable to it, and fall back to what *is* ASIN-specific: the `productAdState` spread from this same resolution (how many of its product ads are enabled/paused/archived) and the carrying campaigns' current `campaignState`.
-- **`campaignName` is NOT selectable on `productAd`** — the available fields are `adGroupId`, `amazonAdId`, `asin`, `campaignId`, `campaignType`, `productAdId`, `productAdState`, `profileId`, `sku`, and anything else in `select` is silently dropped with a `meta.hint`. Since the output must name entities rather than show bare IDs, follow the resolution with one `get_entity_metadata` (`entity: campaign`) call over the distinct `campaignId`s for `campaignName`, `campaignState`, `aiGroupId` and `dailyBudget` — that one call also supplies Step 5's "is it even still being advertised" check and the managed-group lookup below, so it is not an extra round trip.
-
-⚠️ **The two mistakes above fail differently — don't confuse the symptoms.**
-- **Wrong id type** (internal instead of Amazon), `entities` set correctly: the filter matches nothing, so you get an **empty result** of the right entity type.
-- **`entities` omitted**: the query fans out across every entity type except `audience`, so you get **rows of other entities** — e.g. a `PORTFOLIO` row for a `Portfolio Out of Budget` event — regardless of which ids you passed.
-
-Either way, fix the call rather than interpreting the result. A portfolio-level budget event may well be a real finding, but it is **not** evidence about this ASIN or even about these campaigns specifically, so it belongs in a separate, clearly labelled note. Read `entity` on every row either way.
-
-⚠️ **An empty campaign-row result does not mean nothing happened.** For campaigns inside a managed group the changes are recorded on the group, not the campaign (see below). Beyond that, the campaign/adGroup result is never narrowed to the one product ad — say so whenever the customer might read it as ASIN-exclusive. **Also pull the managed-group rows**: for campaigns in a managed group (`aiGroupId` on the `campaign` entity), query `resourceIds: [{"idEntity": "aiGroup", "idType": "increment", "ids": [...]}]` - a target-ACOS or switch change on the group is invisible in the campaign rows. Classify people vs machines per "Shared Rules". **Check `truncated`** and follow the standard split-and-recurse procedure if so.
-
-**⚠️ Steps 2c/2d/2e above are written for `granularity=asin`/`variant` (child-ASIN identity). Under `granularity=parentAsin`, each needs a parent-level adjustment — don't run them unchanged and silently produce child-level diagnostics under a parent-level report:**
-
-- **New (2c)**: use the **earliest `asinOpenDate` across the parent's children**, and **not** `parentAsinOpenDate` — that column is `any(sp_open_date)` and returns an arbitrary child's value, so it is neither the earliest nor stable between calls (see 2c). The intent behind the old "use the parent's own field" rule still holds and is what the minimum delivers: don't infer the parent's status from whichever child happens to be queried first, or from an arbitrary one. A parent can mix long-standing and newly-added children, so the earliest child is the one that dates the parent — a parent is only New when **every** child is. If a customer specifically wants to know "which children under this parent are new," report that as a supplementary note on the parent's diagnostic card, not as the parent's own stage.
-- **Stock cover (d1)**: already handled by d1's `granularity=parentAsin` branch above — `parentAsinDayAvailability30` and `parentAsinInventoryStatus`, deduplicated by `parentAsin`. Don't re-pull it here, and don't fall back to the children's `asinDayAvailability30` for the parent's stockout gate.
-- **Eligibility (d2)**: prefer the parent-level fields — `parentAsinSpEligibilityStatus`/`parentAsinSbEligibilityStatus`/`parentAsinSdEligibilityStatus`, alongside the `parentAsinInventoryStatus` d1 already returned — as the primary signal for the parent's diagnostic card. **There is no `parentAsinIsDelete` field, and the child-level one is not readable either** — `asinIsDelete` is a filter, not an output field (see d3). So deletion status at the parent level is answered the same way as at the child level: run d3's probe over the parent's children and treat the parent as deleted only when **every** child comes back. Don't invent a parent-level flag, and don't read the probe's empty result for a *subset* of children as "the parent is alive". If the parent-level status looks healthy but the parent's aggregated performance is still flagged as Declining/underperforming, additionally check the individual children's `asinInventoryStatus`/eligibility (from 2d's child-level pull) to find which specific child is actually driving the problem, and list it as supporting detail under the parent's card.
-- **Operation log (2e)**: expand the parent to its full child-ASIN list first (`get_entity_metadata`, `entity: asin`, `filters: {"parentAsin": "{parent}"}`), then resolve **each** child's `campaignId`/`adGroupId` via the `productAd` entity (same as the child-level procedure), and query `get_operation_log` across all of them. This is still campaign/adGroup-level, not parent/ASIN-exclusive — label it as such in the diagnostic card the same way the child-level version does, and additionally note it covers operations across all the parent's children, not just one.
-
-**f. Twelve-week weekly series for the lifecycle stage** (feeds Step 3's Axis B):
-
-```json
-{
-  "profileIds": [4404871489220462],
-  "factEntity": "asin",
-  "dateStart": "{the Monday 12 complete weeks back}",
-  "dateEnd": "{the Sunday of the last complete week}",
-  "select": ["profile.profileId_", "asin.asin_", "toMonday(parseDateTime32BestEffort(date)) as week"],
-  "metrics": ["TotalSalesAmount", "OrderCount", "Sessions", "Spend"],
-  "orderBy": [{"field": "profile.profileId_", "direction": "ASC"}, {"field": "asin.asin_", "direction": "ASC"}, {"field": "week", "direction": "ASC"}],
-  "pageSize": 500,
-  "userContext": "Product diagnosis - 12-week lifecycle trend"
-}
-```
-
-- **This window is independent of the Step 1 analysis window** — not the trailing 30 days, not
-  the comparison window. Don't substitute either: a 30-day window cannot carry a 12-week trend,
-  and the lifecycle stage would then change every time the user asked for a different reporting
-  period, which is exactly the behaviour this axis exists to remove.
-- **Align both ends to week boundaries** — start on a Monday, end on a Sunday — or the first
-  and last buckets are partial weeks, and that trailing partial week reads as a decline that
-  isn't there. And "complete" differs by metric: traffic is complete once the week has
-  passed in the store's timezone, but **conversions keep accruing for 7-14 days after the
-  click** depending on ad type, so the most recent full week is still conversion-provisional.
-- **12 weeks, not 13**: 84 days fits one call; 13 weeks is 91 days and exceeds `get_ads_perf`'s
-  90-day span cap, turning every lifecycle run into a two-call merge for one extra week of signal.
-- **Year-over-year companion call** (for Step 3's seasonality check): same shape with both dates
-  shifted back **364** days — 52 whole weeks, so Monday stays Monday; don't shift by 365. Run
-  it when the shifted `dateStart` is still inside the 15-month lookback **and** the ASIN's
-  `asinOpenDate` precedes it; otherwise skip it and say the check couldn't be run.
-- Scope it to the same analysis set as 2a (the `asin.asin_` `in` filter under `specifiedAsins`,
-  the `asin.parent_asin_` filter under `variant`) and fully paginate. **Under
-  `granularity=parentAsin`, sum the children into the parent week by week *before* smoothing** —
-  smoothing each child separately and averaging their slopes is the ratio-of-averages mistake the
-  parent-aggregation rules elsewhere in this skill already warn about.
-
-**Batching Large ASIN Lists** — the filter field differs by tool, don't carry one convention into the other:
-- **`get_ads_perf`** (Step 2a/2b's `specifiedAsins` scope): filter field is `asin.asin_` (that tool's `entity.field_` convention).
-- **`get_entity_metadata`** (Step 2c/d's flagged-ASIN follow-ups): filter field is plain `asin` (no prefix/suffix — that tool's camelCase convention).
-
-Either way, when the list is long: split into chunks for the `in` filter rather than one unbounded call, fully paginate each batch, and merge/dedupe results by ASIN.
-
-**Fully paginate (a)/(b) before analyzing** — loop `page` while `hasNextPage` is `true`. **If full pagination would be impractical at scale** (very large catalogs under `scope=all`), you may fall back to a spend-ranked sample instead of the full population — this fallback **must be disclosed explicitly**, stating what was actually covered, and **a degraded section must not fail the whole diagnosis** — produce whatever's complete and mark only the affected part as partial.
+The request shapes, the two tools' different filter-field conventions, the paging rule and the
+degraded-sample fallback: [`references/data-pull.md`](references/data-pull.md). Read it before
+the first call - Step 3's lifecycle stage rests on **2f's separate 12-week window**, which is not
+derived from the analysis window, so a 7-day report and a 90-day report return the same stage for
+the same product.
 
 ### Step 3 · Rank and Segment
 
-**Ranking table**: sort by the requested/default metric (`Spend` unless the user asked for `Sales`/`ACOS` ranking specifically), showing `Spend`/`TotalSalesAmount`/`ACOS`/`TACOS` per ASIN. **An ASIN-grain `TACOS` counts SP and SD spend only** - SB has no ASIN to attribute to, so the numerator is short a whole ad type while the denominator still counts every sale. It understates by construction, by roughly the brand's SB share, and is not comparable with a store-level TACOS. Say which grain a TACOS is (`sparkx-query-ads-performance` field reference). **Zero-denominator handling — `ACOS` and `TACOS` have different denominators, don't conflate them**: an ASIN with `Sales = 0` (ad-attributed sales) has undefined `ACOS`; an ASIN with `TotalSalesAmount = 0` (total business sales) has undefined `TACOS` — these can differ (e.g. an ASIN can have `Sales = 0` this period while still showing organic `TotalSalesAmount`, or vice versa). Check each independently and report "no ad sales this period" / "no total sales this period" as appropriate, never a fabricated ratio for either. If `TotalSalesAmount` is zero across every row, report that no total sales were returned for the window; do not infer a Seller/Vendor field mismatch or switch metric families solely from that result.
+Produces the ranking table and **two independent classifications**: a **portfolio tier** (how
+much the product matters to this account's spend right now) and a **lifecycle stage** (where
+the product is in its own life). The axes are orthogonal and must not be collapsed into one
+label - a star product can be declining, and surfacing that is the most valuable thing this
+step does.
 
-**Two independent classifications — don't collapse them into one label.** Every product gets a
-**portfolio tier** (how much it matters to *this account's* spend right now) **and** a **lifecycle
-stage** (where the product itself is in its life). The axes are orthogonal, and the pair carries
-information neither one does alone: a star product can be declining, and surfacing that is the
-most valuable thing this step does.
-
-> **Why this is two axes and not one.** An earlier version of this skill merged both into a single
-> five-way "lifecycle tier", which produced statements no operator would accept — that a product's
-> *lifecycle* depends on its spend rank inside one account, that the same ASIN has a different
-> lifecycle in a large account than in a small one, that a product cannot be both a top earner and
-> in decline, and that "mature" doesn't exist at all. Report both axes, always.
-
-> **These are default rules, not a certified classification.** State the cutoffs you actually used
-> in the output, and use the customer's own definitions whenever they give them — every threshold
-> below is a parameter, not a fact about Amazon.
-
-#### Axis A — Portfolio tier
-
-Account-relative and window-relative **by design**: the same ASIN is a star in a small account and
-long-tail in a large one, and the tier moves when the analysis window moves. That is correct for
-this axis — it answers "where is my money going", not "how old is this product".
-
-Rank entities by this period's `Spend` (descending). "Top X% of spend" means the **smallest prefix
-of that ranking whose cumulative share reaches X%, including the row that crosses X%** — so if the
-first product alone is 60% of spend, it is the whole top 50%. First match wins.
-
-| Tier | Default rule |
-|---|---|
-| 无广告投放 No ad spend | this row's `Spend` is `0` or `null` |
-| 明星 Star | in the top 50% of spend (see above) **and** ACOS <= target ACOS |
-| 腰部 Core | in the top 80% of spend |
-| 长尾 Long-tail | the rest |
-
-**An ASIN with no ad spend is not long-tail advertising, it is unadvertised.** The `asin` entity
-returns organic rows too, and they come back with `Spend: null` — in one real run 8 of 20 rows
-were like this. Dropping them into the bottom tier reads as "we spend a little here and it isn't
-working", which is the opposite of what the row says. Give them **无广告投放 No ad spend** and keep them in the
-table: an unadvertised ASIN with real `TotalSalesAmount` is a candidate to *start* advertising, which
-is a finding the other tiers cannot express.
-
-**When the analysis set's total `Spend` is `0`** (or every row is `0`/`null`), the cumulative-share
-prefix is undefined — `0/0`. Do not fall back to an arbitrary split. Give **every** row
-**无广告投放 No ad spend**, say no ad spend was recorded for the window, and rank the table by `TotalSalesAmount`
-instead so the output is still useful. Axis B is unaffected and should still be reported: it does
-not depend on spend.
-
-**Star needs a target ACOS the customer actually gave you.** "Shared Rules" falls back to the
-store's own ACOS for the period when none is supplied, and that is circular here: roughly half the
-catalog sits below its own average by construction, so Star stops meaning "performing well". A
-real run awarded Star to an ASIN at **59.9% ACOS** purely because the store averaged 63.2%. **With no
-customer target, award no Star** — classify the top 80% as 腰部 Core, and say in the output that Star was
-not assigned because no target ACOS was given, and what to supply to get it.
-
-#### Axis B — Lifecycle stage
-
-Product-intrinsic: driven by the **weekly `TotalSalesAmount` series** from Step 2f — that
-one series is what the slope and drawdown gates below are computed on — plus SP advertising
-age and current stock cover. `Sessions` enters only the activity count in the Insufficient-data
-row, never the gates. None of it is —
-**not** by ad-attributed orders, and **not** by spend rank. Using ad orders here would be a
-category error: ad orders move when *you* change bids and budgets, so a trend built on them
-measures your campaign management, not the product's life.
-
-Unlike Axis A, this axis does **not** move when the reporting period moves.
-
-Apply in this order, first match wins.
-
-| Stage | Default rule |
-|---|---|
-| 新品 New | earliest `asinOpenDate` within the last **90 days** (Step 2c) **and** no sales in the weeks before it |
-| 数据不足 Insufficient data | fewer than **6** of the 12 weeks show any activity (`TotalSalesAmount > 0` or `Sessions > 0`) |
-| 衰退 Declining | **either** gate pair below hits: the **drift** pair (slope <= **-0.10** **and** drawdown >= **0.25**) **or** the **cliff** test (drawdown >= **0.50**) |
-| 成长 Growth | normalized slope >= **+0.10** |
-| 成熟 Mature | everything else — enough history, neither clearly rising nor clearly falling |
-
-**`Sessions` carries no information on Vendor**, so the activity test above is effectively
-`TotalSalesAmount > 0` there — which is the right answer, not a degraded one. Amazon does
-not report sessions to vendors: the released version answers `0`, `pre` answers `null`, and
-both mean not provided (`sparkx-query-ads-performance` `references/platform-notes.md`). Never read
-that `0` as "no traffic", never put it in a total, and never let it reach the output as a
-finding or a session-based rate.
-
-**Before any of the above, check stock cover.** Step 2d's **d1** pull supplies it for the **whole analysis set**, not only for flagged rows, and **at the grain being classified** — `asinDayAvailability30` under `granularity=asin`/`variant`, `parentAsinDayAvailability30` under `granularity=parentAsin`. When stock cover is **<= 7 days** (or `0`) and the series fell in its last weeks, the collapse is a **stockout, not a lifecycle event**: keep the stage the pre-collapse weeks support, and attach an independent **`stockout`** flag with the days figure. Do not relabel the product Declining for running out of stock - restocking reverses it, and a target-ACOS cut would be the wrong response. A missing availability field means *unknown*, not zero (Vendor profiles and profiles without SP-API authorization omit the whole group) - say the check could not be run.
-
-**Then cross the stock figure with this period's spend.** Stock cover alone says the product is
-about to run out; it does not say whether money is still going into it. Those are different
-findings and both are computable here - `Spend` is already in hand from Step 2a, the days figure
-from d1 - so neither needs another call:
-
-| Finding | Test | Why it is its own finding |
-|---|---|---|
-| **缺货但广告仍启用** | **sellable units are zero** - `asinFbaQuantity` / `asinFbmQuantity` at `0` with no `Active` SKU - **and** every level that gates delivery is still `enabled`: campaign, **ad group** and product ad | Any click bought here cannot convert, and the configuration will buy one as soon as it serves. The cheapest thing in the whole report to act on - and the claim is about **exposure**, not about money already lost |
-| **库存告急仍在加码** | stock cover `<= 7` days **and** `Spend` rose versus the preceding equal-length period | Spend is being pushed into an entrance that cannot hold. The higher the tier, the more it matters - **明星 Star x 库存告急 x 花费上涨** belongs at the top of the list |
-
-**Two questions hide in this finding, and only one of them is answerable. Keep them apart.**
-
-- **"Is it empty now, and still configured to spend?"** — answerable, and the actionable one.
-  Emptiness comes from `asinFbaQuantity` / `asinFbmQuantity` at `0` with no `Active` SKU (collapse
-  SKU rows: `Active` if **any** SKU is Active), **not** from `asinDayAvailability30`, which is a
-  rounded projection at the window's sales pace and reads `0` for a handful of units selling fast.
-  "Configured to spend" needs **every** gate checked — campaign, **ad group** and product ad — and
-  an enabled campaign over a paused ad group delivers nothing. That pair justifies pausing on its
-  own: an enabled ad on an empty shelf will buy a click the moment it serves.
-- **"Is it spending right now?"** — **a different claim, and the period total does not support it.**
-  `Spend` over the window is history; it is equally consistent with delivery that stopped a
-  fortnight ago. Only same-period evidence lets you write "still spending" — **and it has to be at
-  this ASIN's own grain**. For SP that is `factEntity: productAd` with `timeGranularity: daily`;
-  a shared campaign's daily spend may belong entirely to its other products. For SB and SD there
-  is no product grain at all, so the most that can be said is that **the carrying campaign** spent,
-  labelled as the campaign's figure. Name the days either way.
-  Without it, write **"out of stock, ads still enabled — verify current delivery"** and leave it
-  there. The recommendation does not change; the sentence does.
-- **"Was the spend already wasted?"** — **not answerable here, and do not claim it.** Nothing
-  returns the date stock reached zero: `get_entity_metadata` gives today's snapshot and no history.
-  So a period `Spend` total cannot be attributed to the out-of-stock days — thirty days of spend
-  reads identically whether the product emptied on day 2 or day 28. Daily spend narrows it but
-  still cannot supply the missing date.
-
-Report the first and label the second. Daily spend on the carrying campaigns is **supporting
-evidence, never a precondition**: when spend is still landing on the most recent days and the
-shelf is empty today, say so; when it tailed off, say that instead. Give the date the stock
-snapshot was taken, because the analysis window is already behind it.
-
-Report the days figure, the sellable units, the spend, and the spend change together, so the
-reader can see the shape of it. A product with low stock and **falling** spend is already being
-handled - say so and move on, rather than listing it as a problem.
-
-**Computing the two gates**, on the weekly `TotalSalesAmount` series from Step 2f:
-
-1. **MA3 smoothing** — trailing 3-week mean, keeping only complete windows, so a 12-week series
-   yields 10 smoothed points. A week that returns no row is a **zero-activity week, not a missing
-   one** — carry it as `0` rather than closing the gap, which would silently compress the
-   timeline. The one exception is weeks before the ASIN's `asinOpenDate`: drop those entirely.
-2. **Normalized slope** = ordinary-least-squares slope of the smoothed series against week index,
-   divided by `max(|mean of the smoothed series|, a small epsilon)`. The normalization is what
-   makes one -0.10 cutoff meaningful for a 200/week ASIN and a 200,000/week one alike; an
-   un-normalized slope would classify almost entirely by product size.
-3. **Peak drawdown** = `max(0, (peak - latest) / peak)`, where `peak` is the highest smoothed point
-   and `latest` the final one. Report `0` when `peak <= 0`; never divide by a zero peak.
-4. **Two ways in, and they catch different shapes.**
-   - **Drift** (slope <= `decliningSlopeMax` **and** drawdown >= `decliningDrawdownMin`): a
-     steady slide. Requiring both is deliberate — a product oscillating around a flat mean can
-     produce a mildly negative slope without ever having fallen away from its own healthy
-     level, and flagging that as decline is how a rule like this loses an operator's trust.
-   - **Cliff** (drawdown >= `cliffDrawdownMin`, default **0.50**, on its own): a collapse in the last
-     weeks. **The drift pair cannot see this.** A least-squares slope measures the whole line's
-     tilt, so an end-of-series collapse is diluted by the flat weeks before it: a real case came
-     back with a drawdown of **0.70** and a slope of only **-0.079**, and another with a drawdown
-     of **1.00** (latest week at zero) and a *positive* slope. Both would read Mature on the drift
-     pair alone, and a sudden collapse is the one an operator most needs to see.
-   Say which path fired — "drift" and "cliff" are different problems with different fixes, and a
-   cliff is far more often a stockout, a suppressed listing or a Buy Box loss than a life stage.
-
-**⚠️ Twelve weeks is one quarter, so a seasonal product reads as declining right after its peak.**
-This is the biggest failure mode of this axis and you must handle it, not report through it. Run
-the **year-over-year check** from Step 2f: pull the same 12 calendar weeks one year earlier and
-**run the identical stage computation on that window, with the same thresholds**. "Seasonal" means
-that window also comes out **衰退 Declining** — by the same path, drift or cliff. Anything looser is not
-reproducible: two agents given "a comparable fall" will disagree, and the lifecycle label would
-stop being a property of the product. When it does come out Declining a year ago too, report the
-stage as **成熟 Mature (seasonal downswing)** and show both windows' slope and drawdown as the evidence. When the history isn't there
-(the ASIN is younger than ~15 months, or the lookback doesn't reach), say so and mark the stage
-**unconfirmed against seasonality** — don't present it as settled.
-
-**⚠️ A promotion week inflates the peak, and therefore the drawdown.** Prime Day, a large coupon
-or a Deal week can become the series `peak`, after which every ordinary week looks like a 30-40%
-drawdown and the second gate opens for free. `get_ads_perf` has no "this was a promotion" flag, so
-check the window for a promotion per "Shared Rules" before reporting any 衰退 Declining stage whose
-drawdown rests on one exceptional week — and name that week in the evidence.
-
-**What this axis deliberately does not do.** A fuller lifecycle model would also exclude
-out-of-stock weeks from both the trend and the peak, separate growth from mature by a weekly sales
-target rather than by slope, and weight in review rating and return rate. None of those are
-available here: `get_entity_metadata` returns only the **current** inventory status with no
-history, and this product has no weekly-sales-target or review-rating field at all. So this axis is
-the subset the available data actually supports, and saying which parts are missing is part of the
-output. If the customer keeps weekly sales targets of their own, tell them that supplying those
-converts the growth/mature split from a slope test into a target-attainment test — and use theirs
-when they give them.
-
-
-#### The flagged set — one definition, used everywhere
-
-`scope=underperformingOnly`, Step 2d's follow-up pull, Step 5's diagnostic cards and Step 6's
-**Optimize** verdict all operate on the **same** set. Define it once, here, and cite it from each:
-
-> An entity is **flagged** when any of these holds:
-> 1. its lifecycle stage is **衰退 Declining** (by either path), or it carries the **`stockout`** flag; **or**
-> 2. it has **zero orders** this period with `Spend >= T` (`T` per "Shared Rules"); **or**
-> 3. `Spend >= T` **and** `ACOS` > the target ACOS, where the target is one the **customer supplied**
->    (with no customer target this clause does not apply - see Axis A - and the flagged set is
->    clauses 1 and 2 only); **or**
-> 4. it has a **recent deterioration signal** from the reporting-period comparison below.
-
-Everything else is not flagged. **无广告投放 No ad spend** rows can be flagged by clause 1 or
-clause 4: with no spend there is nothing to waste, so clauses 2 and 3 cannot fire. Say which
-clause fired for each entity - "declining", "recent business-sales deterioration", "recent
-ad-conversion deterioration", "spent without converting" and "converting too expensively"
-lead to different actions.
-
-#### Recent deterioration — independent of lifecycle stage
-
-Lifecycle is a 12-week product-stage label. It must not suppress a sharp change between the
-reporting period and its immediately preceding equal-length period. After joining Step 2a and
-2b by ASIN (or by parent after the required child aggregation), compute two independent flags:
-
-- **Recent business-sales deterioration**: prior `OrderCount >= recentSalesBaselineOrders`
-  (default `5`) **and** prior `TotalSalesAmount >= recentSalesBaselineAmount` (default: one
-  `T`, per "Shared Rules" — so it scales with the store's price level and currency), and
-  current `TotalSalesAmount <= prior × (1 - recentSalesDeclineMin)`, default
-  `recentSalesDeclineMin = 0.20`.
-  **Echo the resolved number, not the symbol.** `recentSalesBaselineAmount` defaults to a
-  value computed at run time, so report the store-currency amount you actually used (e.g.
-  `42.5`) together with `recentSalesBaselineAmountSource` = `derivedFromT` or `customer`.
-  Printing `T` or `null` leaves the reader unable to reproduce the classification.
-  **The two baselines are the point**: without them `$1.00 → $0.70` is a 30% decline and would
-  pull a trivial product into the diagnostic set. Below either baseline, report the row as
-  **too small to judge**, not as deterioration, and say which baseline it missed.
-- **Recent ad-conversion deterioration**: prior `Conversions >= recentAdOrderBaselineMin`
-  (default `3`) and current `Conversions <= prior × (1 - recentAdOrderDeclineMin)`, default
-  `recentAdOrderDeclineMin = 0.30`.
-
-Use raw period totals, not ACOS or smoothed lifecycle points. A zero/missing prior denominator is
-**not comparable**, not a 100% decline. Either flag adds clause 4 to `flaggedBy` and generates a
-diagnostic card even when the lifecycle stage remains **成熟 Mature**. Present both facts together,
-for example: "Lifecycle: Mature; recent status: business sales down 22% and ad conversions down
-35% versus the preceding equal-length period." Do not relabel the lifecycle stage.
-
-Apply the existing promotion discipline before interpreting the signal. If the prior/current
-comparison crosses a confirmed promotion, retain the measured flag but label it
-`possiblyPostPromotion` and do not present the decline as an organic trend.
-
-#### Reporting both axes together
-
-Present the pair, never a single label. The combinations that are findings in their own right:
-
-| Combination | Why it matters |
-|---|---|
-| 明星 Star x 衰退 Declining | a main earner is falling — the highest-priority finding here, and exactly the case a single-label scheme hides |
-| 明星 Star / 腰部 Core x 成长 Growth | working; a candidate for more budget (take the reallocation angle to `sparkx-ads-structure-analysis`) |
-| 长尾 Long-tail x 成长 Growth | small but rising — a winner before it is obvious |
-| 长尾 Long-tail x 衰退 Declining | the ordinary cut candidate |
-| any x 新品 New | low volume is expected — don't read it as weakness, and don't cut on this period's numbers alone |
-| any x 数据不足 Insufficient data | report the ranking, then say the stage could not be determined, and why |
-
-**No fixed money cutoffs**: Axis A uses spend shares and the target ACOS, Axis B uses a normalized
-slope and a ratio; zero-order checks use `T` (see "Shared Rules"). The rules hold in any currency.
+The two axes, their gates, the pair-by-pair reading and the flagged set that Steps 5 and 6
+consume: [`references/segmentation.md`](references/segmentation.md). **No fixed money
+cutoffs** - Axis A uses spend shares and the target ACOS, Axis B a normalized slope and a
+ratio, so the rules hold in any currency.
 
 ### Step 4 · Variant Comparison (if `granularity=variant`)
 
@@ -579,9 +231,9 @@ For the anchored parent's child ASINs (from Step 2a/b, filtered to that `parent_
 
 ### Step 5 · Diagnostic Card (for every entity in Step 3's flagged set)
 
-For each flagged entity (ASIN or parent ASIN — see the parent-mode adjustments to 2c/2d/2e above; don't drop back to child-only fields under `granularity=parentAsin`), assemble:
+For each flagged entity (ASIN or parent ASIN — see the parent-mode adjustments to 2c/2d/2e in [`references/data-pull.md`](references/data-pull.md); don't drop back to child-only fields under `granularity=parentAsin`), assemble:
 - **Is it even still being advertised?** (from 2e's `productAd` resolution and the `campaign` lookup it needs) — **check this first.** `campaignState` and `productAdState` of the entities carrying this ASIN: if every campaign holding it is `paused`/`archived`, or its product ads are, the spend and sales going to zero is not a life stage, a stockout or a Buy Box problem — **the ads were turned off**, and everything below is beside the point. In a real run this was the whole explanation for the only genuinely Declining ASIN: its single campaign was paused. Report the campaign names and states, and say whether *all* or only *some* of the carrying entities are off — partial pausing is a reallocation, full pausing is a decision someone already made.
-- **Inventory/eligibility status** (Step 2d): out-of-stock (`asinInventoryStatus`/`parentAsinInventoryStatus`), lost ad-type eligibility, or deleted (the d3 probe above, **not** a `select`) — these can fully explain a sales collapse on their own and should be surfaced before the advertising-side explanations. **When stock is short, put the sellable count, the delivery gates and the period spend side by side** (Step 3's cross-check): 「可售 0 件 · 活动/广告组/商品广告均为启用 · 窗口内花费 $412」 is a different instruction from 「可售 0 件 · 广告已暂停 · 花费 $0」. Label the spend as the window's history, not as current delivery - the card is where the reader decides what to do, and that decision rests on the stock count and the enabled states, not on the days figure.
+- **Inventory/eligibility status** (Step 2d): out-of-stock (`asinInventoryStatus`/`parentAsinInventoryStatus`), lost ad-type eligibility, or deleted (the d3 probe in [`references/data-pull.md`](references/data-pull.md), **not** a `select`) — these can fully explain a sales collapse on their own and should be surfaced before the advertising-side explanations. **When stock is short, put the sellable count, the delivery gates and the period spend side by side** (the cross-check in [`references/segmentation.md`](references/segmentation.md)): 「可售 0 件 · 活动/广告组/商品广告均为启用 · 窗口内花费 $412」 is a different instruction from 「可售 0 件 · 广告已暂停 · 花费 $0」. Label the spend as the window's history, not as current delivery - the card is where the reader decides what to do, and that decision rests on the stock count and the enabled states, not on the days figure.
 - **Buy Box / returns signal** (Step 2a): a `BuyBoxPercentage` drop or elevated `CustomerReturns` alongside declining sales is a strong non-advertising explanation — flag it as such rather than assuming the cause is bid/budget-related.
 - **Correlated operation-log changes** (Step 2e): bid/budget/status changes on the campaigns/adGroups containing this ASIN's product ads in the same window — **not** changes on the ASIN itself (per Step 2e, `get_operation_log` can't be scoped to a single `productAd`/ASIN, only to `campaign`/`adGroup`). Label this explicitly in the diagnostic card (e.g. "非 ASIN 专属——该 campaign/adGroup 下的操作记录") so it isn't read as ASIN-specific evidence. **Correlation, not causation** — same discipline as the report skills: state what changed and when, don't claim it caused the decline unless the timing and magnitude clearly line up, and weigh that correlation more cautiously here given the change wasn't even necessarily on this specific product ad.
 
@@ -633,91 +285,12 @@ Amazon's anyway. So:
   asked for, add a separate key for the Amazon id rather than gluing both into one string.
 
 Full convention, including the managed-group and product-ad exceptions:
-[`references/platform-notes.md`](references/platform-notes.md) -> "Naming things in your
+[`references/platform-notes/naming-in-answers.md`](references/platform-notes/naming-in-answers.md) -> "Naming things in your
 answer".
 
-### markdown mode
-
-```markdown
-# 商品诊断 · {profile_name}
-**维度**：{asin / parentAsin / variant}　**范围**：{topN / all / 指定ASIN / 仅问题商品}
-**周期**：{dateStart} ~ {dateEnd}
-{If conversion figures for the window are still maturing, or a section is based on a partial sample, note it here}
-{若 profileIds 涉及多个店铺，标题的 {profile_name} 不要写死单个店铺名——改成店铺列表或 "{N}个店铺"，具体归因见下方排名表的店铺列}
-
-## 一、商品排名表
-
-{列名用 "ASIN" 还是 "Parent ASIN" 取决于 granularity：asin/variant 用 "ASIN"，parentAsin 用 "Parent ASIN"——不要不管 granularity 都固定写 "ASIN"}
-{仅当 profileIds 涉及多个店铺时才加"店铺"列——单店铺场景不要加这一列造成冗余}
-
-| ASIN / Parent ASIN | 店铺（仅多店铺时） | 花费 | 广告销售额 | ACOS | 总销售额 | TACOS | 订单数 / 转化数 | 投放分层 | 生命阶段 | 近期状态 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| ... | ... | ... | ... | ... | ... | ... | ... | 明星/腰部/长尾/无广告投放 | 新品/成长/成熟/衰退/数据不足{+断货标记} | 稳定/销售额下降N%/广告转化下降N% |
-
-## 二、投放分层与生命阶段
-
-{在这里写明两个轴各自实际使用的阈值，并说明这是默认规则、客户可以自定义}
-{生命阶段窗口：完整 12 周 {lifecycle_start} ~ {lifecycle_end}，与上方报告周期相互独立}
-
-**投放分层**（本报告周期内占本账户花费的比重）
-- 明星：{N} 个，贡献 {pct} 花费 / {pct} 销售额
-- 腰部：{N} 个
-- 长尾：{N} 个
-
-**生命阶段**（SP 投放时长 + 12 周总销售额趋势；注：`asinOpenDate` 是 SP 开投日期，不是商品上架日期）
-- 新品：{N} 个（近 90 天内开始投 SP）
-  {另有 {N} 个属于「新开投的老品」——SP 开投日期之前已有销售，按趋势判定而非判为新品}
-- 成长：{N} 个
-- 成熟：{N} 个{，其中 N 个已确认为季节性回落}
-- 衰退：{N} 个 — 需要关注{；其中 N 个未能通过同比确认季节性}
-- 数据不足：{N} 个
-
-**交叉**（只写构成结论的组合）
-- 明星 × 衰退：{N} 个 — {逐个列出；这是优先处理清单}
-- 长尾 × 成长：{N} 个
-
-## 三、变体对比（若 granularity=variant）
-
-| 变体 ASIN | 花费占比 | ACOS | Buy Box % |
-|---|---|---|---|
-| ... | ... | ... | ... |
-
-## 四、单品诊断卡（衰退 / 近期恶化 / 问题商品）
-
-### {ASIN}
-- 分类：{投放分层}；生命阶段 {stage}；近期状态 {稳定/销售额下降N%/广告转化下降N%}{；可能受大促后回落影响}
-- 库存/资格状态：{...}{；库存 {N} 天 · 本期花费 {amount} · 环比 {±N%}}
-- Buy Box / 退货信号：{...}
-- 关联操作记录（非 ASIN 专属，campaign/adGroup 层面）：{...，标注为关联而非确定因果}
-
-## 五、优化建议
-
-1. **{保/优/撤}** {ASIN}
-   - 依据：{data}
-2. ...
-
----
-_生成时间：{timestamp} · 数据源：SparkX AI MCP · Skill: sparkx-product-diagnosis v{version}_
-```
-
-### structured_report mode
-
-```json
-{
-  "dimension": "asin",
-  "period": {"start": "...", "end": "..."},
-  "dataFreshnessWarning": null,
-  "ranking": [{"entityId": "...", "entityType": "asin|parentAsin", "profileId": null, "profileName": null, "spend": ..., "sales": ..., "acos": null, "totalSalesAmount": ..., "tacos": null, "orderCount": ..., "conversions": ..., "portfolioTier": "star|core|longTail|noAdSpend", "lifecycleStage": "new|growth|mature|declining|insufficientData", "lifecycleEvidence": {"normalizedSlope": null, "peakDrawdown": null, "decliningPath": "drift|cliff|null", "validWeeks": null, "spOpenDateEarliest": null, "spOpenDateIsReproducible": true, "newlyAdvertisedNotNew": false, "stockout": false, "dayAvailability30": null, "yoyChecked": false, "seasonalDownswing": false}, "recentStatus": {"businessSalesDecline": false, "businessSalesChangeRate": null, "adConversionDecline": false, "adConversionChangeRate": null, "comparable": true, "possiblyPostPromotion": false}, "flagged": false, "flaggedBy": []}],
-  "portfolioTierSummary": {"star": {"count": ..., "spendShare": ...}, "core": {...}, "longTail": {...}, "noAdSpend": {"count": ..., "spendShare": 0, "totalSalesAmount": ...}},
-  "lifecycleStageSummary": {"new": {"count": ...}, "growth": {...}, "mature": {...}, "declining": {...}, "insufficientData": {...}},
-  "lifecycleWindow": {"start": "...", "end": "...", "weeks": 12},
-  "classificationRules": {"portfolioTier": {"starSpendPrefix": 0.5, "coreSpendPrefix": 0.8, "starAcosRule": "<= target ACOS", "targetAcosSource": "customer|none"}, "lifecycleStage": {"newSpAgeDays": 90, "minValidWeeks": 6, "decliningSlopeMax": -0.10, "decliningDrawdownMin": 0.25, "cliffDrawdownMin": 0.50, "growthSlopeMin": 0.10, "stockoutDaysMax": 7}, "recentDeterioration": {"recentSalesDeclineMin": 0.20, "recentSalesBaselineOrders": 5, "recentSalesBaselineAmount": 42.5, "recentSalesBaselineAmountSource": "derivedFromT|customer", "recentAdOrderDeclineMin": 0.30, "recentAdOrderBaselineMin": 3}},
-  "variantComparison": null,
-  "diagnosticCards": [{"entityId": "...", "entityType": "asin|parentAsin", "inventoryStatus": "...", "eligibilityIssue": null, "buyBoxSignal": null, "correlatedChanges": [...]}],
-  "recommendations": [{"verdict": "keep|optimize|cut", "entityId": "...", "entityType": "asin|parentAsin", "action": "...", "evidence": "..."}]
-}
-```
-`entityId`/`entityType` replace a bare `"asin"` key precisely so each entry is self-describing — a consumer reading one `ranking`/`diagnosticCards`/`recommendations` entry in isolation (not alongside the top-level `dimension`) can still tell whether `entityId` is a child or parent ASIN without cross-referencing back to the top of the payload. `profileId`/`profileName` are `null` when `profileIds` is a single store (nothing to disambiguate); populate them per "Multi-Store and Currency" whenever `profileIds` spans more than one — don't pull the per-store `select` fields upstream and then drop them here.
+The two modes, with the full report skeleton and the `structured_report` keys:
+[`references/output-template.md`](references/output-template.md). Multi-store runs add the
+Store column and the per-store keys described there.
 
 ## Data Boundaries
 
@@ -758,7 +331,6 @@ Follows the shared error envelope used by both underlying tools (`isError`/`erro
 
 ## Not Covered by This Skill
 
-- Account-wide structural share analysis → `sparkx-ads-structure-analysis`
-- Periodic WoW/MoM cadence recaps → `sparkx-weekly-ads-report` / `sparkx-monthly-ads-report`
-- Search-term/keyword-level diagnosis → `sparkx-search-term-diagnosis` (if installed)
+The routes for questions this skill does not answer are in "Not this skill? Go here" near the top.
+
 - SKU-level margin/profitability (needs the customer's own cost data)

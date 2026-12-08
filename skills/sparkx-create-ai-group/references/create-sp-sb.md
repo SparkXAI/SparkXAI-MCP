@@ -37,7 +37,7 @@ if the user needs to know what's active.
 | `profileId` | long | Shop ID |
 | `aiGroupName` | string | Unique per profile |
 | `acos` | number | Target ACOS on the **x100 scale** - the user's `25%` is sent as **`25`** (not `0.25`). Must be `> 0` |
-| `targetType` | int | `1`=drive growth, `2`=maintain stability, `3`=volume, `4`=drive growth with **budget utilization priority** (an aggressive variant of `1`; gated, SP + drive-growth only, and this tool checks none of that - see [`enum-i18n.md`](enum-i18n.md)) |
+| `targetType` | int | `1`=drive growth, `2`=maintain stability, `3`=volume, `4`=drive growth with **budget utilization priority** (an aggressive variant of `1`; gated, SP + drive-growth only, and this tool checks none of that - see [`managed-group-enum-i18n.md`](managed-group-enum-i18n.md)) |
 | `campaignType` | string | `"sponsoredProducts"` or `"sponsoredBrands"` |
 
 ## Common optional fields

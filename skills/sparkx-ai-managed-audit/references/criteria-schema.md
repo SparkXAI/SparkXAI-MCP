@@ -118,7 +118,7 @@ file maintainable when someone asks six months later whether it can be loosened.
 
 ### Check it before it grades anything
 
-Split by who checks what. **`audit()` in [`reference-implementation.md`](reference-implementation.md)
+Split by who checks what. **`audit()` in [`reference-implementation.py`](reference-implementation.py)
 enforces the first group and raises** — it will not grade at all when one of these fails:
 
 **账户绑定与输入契约（代码强制，`audit()` 抛错）**
@@ -267,7 +267,7 @@ the override path and `CUSTOM-2` everywhere else — one report, two naming sche
 
 A rule term is either a bare atomic flag or a `"<metric> <op> <number>"` string. Nothing else is
 valid — a criteria file cannot introduce a new metric without a matching change to
-[`scoring.md`](scoring.md) and [`reference-implementation.md`](reference-implementation.md).
+[`scoring.md`](scoring.md) and [`reference-implementation.py`](reference-implementation.py).
 
 | Bare flags | Comparable metrics | Operators |
 |---|---|---|

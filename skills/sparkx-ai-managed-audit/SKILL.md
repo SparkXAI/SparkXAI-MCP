@@ -11,10 +11,23 @@ description: >-
   diagnosis (use sparkx-product-diagnosis), and never for applying changes (use
   sparkx-edit-ai-group / sparkx-edit-ads).
 metadata:
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # AI Managed-Group Audit
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## Scope: This Is an Orchestration Skill, Not a New MCP Tool
 
@@ -35,9 +48,19 @@ tools, each already covered by its own skill:
 > resolve and this skill cannot run.
 
 **Read the base SKILL.md files first** (parameter formats, field-naming rules, the Ratio Metric Display
-Rule) plus [`references/platform-notes.md`](references/platform-notes.md) (auth flow, error
+Rule) plus the index [`references/platform-notes.md`](references/platform-notes.md) and the topic file you need (auth flow, error
 handling, pagination, date-range limits, currency rules). This document only covers logic specific
 to the audit; it does not repeat what the base skills already document.
+
+## Not this skill? Go here
+
+| The user asks | Go to |
+|---|---|
+| Changing, creating or deleting a managed group | `sparkx-edit-ai-group` / `sparkx-create-ai-group` / `sparkx-delete-ai-group` |
+| A managed group's schedule | `sparkx-query-entity-metadata` -> `references/example-ai-group-schedule.md` |
+| Only a managed group's performance figures | `sparkx-query-ads-performance` -> `references/example-ai-group-performance.md` |
+| Budget used or left today, which campaigns are capped and since when | `sparkx-query-entity-metadata` -> `references/budget-usage.md` (flat budget fields on `entity=campaign`, no dates; dates only for out-of-budget timing) |
+| Who changed what, bid / budget / status change history | `sparkx-query-operation-log` |
 
 ## What This Audit Answers
 
@@ -59,7 +82,7 @@ literal text to copy verbatim**. Generate the actual output in whatever language
 When calling `get_ads_perf`, also set the `language` parameter (`zh`/`en`/`ja`) to match.
 **`get_entity_metadata` has no `language` parameter** — localize its enum values using the returned
 `{field}Text` companion fields, or `sparkx-query-entity-metadata`'s **own**
-[`enum-i18n.md`](../sparkx-query-entity-metadata/references/enum-i18n.md).
+[`metadata-enum-i18n.md`](../sparkx-query-entity-metadata/references/metadata-enum-i18n.md).
 
 Grade labels (卓越/优秀/良好/一般/差) come from the criteria file and are **data, not prose**. Keep
 them verbatim even in an English answer, with a gloss on first use, so a customer can match them to
@@ -88,7 +111,7 @@ group audit, grade my managed campaigns
 | `criteria` | string | No | — | Built-in template name, or a path to a customer YAML (which may `extends` a template and carry only its deltas). **No default** — see below |
 | `aiGroupIds` | array[long] | No | all | Restrict the audit to specific groups |
 | `scope` | enum | No | `poorOnly` | `poorOnly` (full recommendations for 差 groups and for any group not earning its spend back) \| `all` (every group; the rest get a one-line row) |
-| `mode` | enum | No | `chat` | `chat` \| `excel` (Mode A) \| `recap` (Mode B) — see Step 5 |
+| `mode` | enum | No | `chat` | `chat` \| `excel` (Mode A) \| `recap` (Mode B) \| `html` (Mode C) — see Step 5 |
 
 `criteria` deliberately has **no default**. Resolution order, the three built-in templates, and how
 to convert a customer's own standard are in [`references/criteria-schema.md`](references/criteria-schema.md).
@@ -154,6 +177,12 @@ formula and the traps are in `scoring.md` step A; the full entity-alignment proc
 ### Step 3 — Grade
 
 Per [`references/scoring.md`](references/scoring.md), which is normative.
+
+**The grade is on a campaign; a managed group never receives one.** `grade_row()` takes one
+campaign. A group carries a *distribution* of its campaigns' bands (`grade_mix`,
+`poor_count`) plus a `disposition` and a recommendation -- never a band of its own. Phrase
+every group sentence as a count ("26 of this group's 50 rated campaigns are graded 差"),
+never as a verdict on the group.
 
 **This step is deterministic and must not be done by reasoning.** Apply the rules as code, not as
 judgement: [`references/reference-implementation.md`](references/reference-implementation.md) is a
@@ -227,16 +256,17 @@ Three rules matter most:
   it; if you cannot, write 维持现状 instead. The decision tables encode this test for common cases
   but do not replace it — an action space is not better for being on.
 
-### Step 5 — Answer, in one of three modes
+### Step 5 — Answer, in one of four modes
 
-Per [`references/output-templates.md`](references/output-templates.md). All three read the same
+Per [`references/output-templates.md`](references/output-templates.md). All four read the same
 `scored.json`, so two deliverables from one audit can never disagree.
 
 | Mode | Trigger | Produces |
 |---|---|---|
 | **Default** | any audit request | the chat answer |
-| **Mode A** | 出 Excel / 要表格 / export | the three-sheet workbook, **nothing else** |
+| **Mode A** | 出 Excel / 要表格 / export | the workbook (sheets 1-3, plus sheet 4 when non-empty), **nothing else** |
 | **Mode B** | 出复盘文档 / 分析共性问题 | the recap document, **nothing else** |
+| **Mode C** | 出 HTML / 要能直接发给客户的报告 | one self-contained `.html` page, **nothing else** |
 
 **One audit, one answer.** Steps 1-4 are a single pass: the metadata pull in step 2 happens *after*
 grading because it is scoped to the groups that turned out to need a recommendation — it is not a
@@ -246,7 +276,7 @@ the configuration layer routinely changes what the top recommendation is: on a l
 "bid ceiling too low" to a non-issue and promoted "harvest off on 106 groups" to first place. If a
 metadata call fails, say so in the disclosures and ship the one answer anyway.
 
-**Chat answer by default; files only when asked**, offered in one closing line. Mode A and Mode B
+**Chat answer by default; files only when asked**, offered in one closing line. Mode A, Mode B and Mode C
 are separate deliverables — asking for the Excel does not also produce the recap. Mode A ships only
 after its acceptance checks pass; Mode B reads `scored.json` and never re-queries or re-grades.
 
@@ -342,5 +372,5 @@ industry benchmarks. Present them as starting points. The verbatim customer stan
 | [`references/ai-vs-manual.md`](references/ai-vs-manual.md) | **Optional module.** Whether AI management beat manual, per store, with a symmetric sample gate |
 | [`references/data-sources.md`](references/data-sources.md) | MCP field mapping and the Excel fallback mapping |
 | [`references/output-templates.md`](references/output-templates.md) | Chat template, sizing, mandatory disclosures, Excel sheet layout |
-| [`references/reference-implementation.md`](references/reference-implementation.md) | Working implementation of the grading rules, in one code block |
+| [`references/reference-implementation.md`](references/reference-implementation.md) | How to run the grading implementation; the code itself is [`references/reference-implementation.py`](references/reference-implementation.py) - run it, do not read it whole |
 | [`references/platform-notes.md`](references/platform-notes.md) | Shared platform behaviour (auth, errors, pagination, currency) |

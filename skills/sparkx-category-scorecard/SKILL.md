@@ -9,7 +9,7 @@ description: >-
   Read-only; no whole-store category ranking, budget allocation, or advertising edit -
   不出预算清单，也不改账户。
 metadata:
-  version: 1.0.3
+  version: 1.0.4
 ---
 
 # Category Scorecard
@@ -19,6 +19,28 @@ Use [the MCP data contract](references/data-contract.md) for scoped query shapes
 If the reference is missing, report the incomplete installation and ask for the full Skill
 directory instead of fetching files one by one or improvising category scores.
 Default to a short Markdown report in the user's language.
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
+
+## Not this skill? Go here
+
+| The user asks | Go to |
+|---|---|
+| Raw SQP / ABA rows or brand peer benchmarks | `sparkx-query-market-data` |
+| Which products have a problem across the catalogue | `sparkx-product-diagnosis` |
+| Why one ASIN or parent ASIN underperforms | `sparkx-asin-deep-dive` |
+| SQP demand and share for one term or ASIN | `sparkx-sqp-insight` |
 
 ## Start with what can be verified
 

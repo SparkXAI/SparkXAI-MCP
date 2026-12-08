@@ -10,10 +10,23 @@ description: >-
   quarterly/QBR-level strategic review (use quarterly-ads-report, not yet built).
   For a specified category's performance and peer comparison use sparkx-category-scorecard.
 metadata:
-  version: 1.2.5
+  version: 1.2.6
 ---
 
 # Monthly Ads Report
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## Scope: This Is an Orchestration Skill, Not a New MCP Tool
 
@@ -25,15 +38,29 @@ This skill does **not** map to a single MCP tool of its own — it orchestrates 
 
 > **Dependency — install these three base skills alongside this one:** `sparkx-query-ads-performance`, `sparkx-query-entity-metadata`, `sparkx-query-operation-log`. Skills install as sibling directories under your current agent's skills root (`.claude/skills/<name>/` for Claude Code; the equivalent root for other agents — see the installation notes in [README](../README.md)), which is exactly what the `../query-.../…` links above (and elsewhere in this doc) resolve against — if a base skill isn't installed there, those links won't resolve and this skill can't run. Install all three first.
 
-**Read those three SKILL.md files first** (parameter formats, field-naming rules, the Ratio Metric Display Rule) plus [`references/platform-notes.md`](references/platform-notes.md) (auth flow, error handling, pagination, date-range limits, currency rules — shared by all three underlying tools). This document only covers logic specific to the monthly-report use case; it doesn't repeat what the three base skills already document.
+**Read those three SKILL.md files first** (parameter formats, field-naming rules, the Ratio Metric Display Rule) plus the index [`references/platform-notes.md`](references/platform-notes.md) and the topic file you need (auth flow, error handling, pagination, date-range limits, currency rules — shared by all three underlying tools). This document only covers logic specific to the monthly-report use case; it doesn't repeat what the three base skills already document.
 
 This skill shares its overall shape with [sparkx-weekly-ads-report](../sparkx-weekly-ads-report/SKILL.md) (same underlying tools, same output-language and multi-store discipline) but goes deeper: AdGroup-level granularity, structural share analysis, product and keyword analysis, and a MoM+YoY baseline instead of WoW.
+
+## Not this skill? Go here
+
+| The user asks | Go to |
+|---|---|
+| A weekly-cadence recap | `sparkx-weekly-ads-report` |
+| Why one campaign's ACOS moved (single-campaign root cause) | `sparkx-query-ads-performance` -> `references/example-acos-root-cause-investigation.md` |
+| Search-term negatives and harvesting | `sparkx-search-term-diagnosis` |
+| Restoring bids / budgets / managed-group settings after a promotion | `sparkx-promo-reset` |
+| Budget used or left today, which campaigns are capped and since when | `sparkx-query-entity-metadata` -> `references/budget-usage.md` (flat budget fields on `entity=campaign`, no dates; dates only for out-of-budget timing) |
+| Today so far, spend by hour, which hours convert | `sparkx-query-ads-performance` -> `references/example-hourly-ams.md` |
+| Why one ASIN or parent ASIN underperforms | `sparkx-asin-deep-dive` |
+| SQP / ABA search demand and share | `sparkx-sqp-insight`; raw data: `sparkx-query-market-data` |
+| Whether AI managed groups meet their targets | `sparkx-ai-managed-audit` |
 
 ## Output Language: Always Match the User, Never Hard-Code Chinese or English
 
 **The worked examples and output templates below are written in Chinese** (matching this product's primary customer base), but they are **structural illustrations, not literal text to copy verbatim**. Generate the actual report in whatever language the user asked in — section headers, KPI labels, everything. Do not assume the audience is Chinese-speaking just because this skill's own documentation and templates are.
 
-When calling `get_ads_perf`, also set the `language` parameter (`zh`/`en`/`ja`) to match the customer's language, so returned enum companion text (e.g. `campaignTypeText`) is localized consistently with the rest of the report. **`get_entity_metadata` has no `language` parameter** — it's not in that tool's documented parameter list. Localize its enum values using the returned `{field}Text` companion fields, or `sparkx-query-entity-metadata`'s own [`enum-i18n.md`](../sparkx-query-entity-metadata/references/enum-i18n.md) if a given enum has no `Text` companion — don't pass `language` to `get_entity_metadata` expecting it to have the same effect as on `get_ads_perf`.
+When calling `get_ads_perf`, also set the `language` parameter (`zh`/`en`/`ja`) to match the customer's language, so returned enum companion text (e.g. `campaignTypeText`) is localized consistently with the rest of the report. **`get_entity_metadata` has no `language` parameter** — it's not in that tool's documented parameter list. Localize its enum values using the returned `{field}Text` companion fields, or `sparkx-query-entity-metadata`'s own [`metadata-enum-i18n.md`](../sparkx-query-entity-metadata/references/metadata-enum-i18n.md) if a given enum has no `Text` companion — don't pass `language` to `get_entity_metadata` expecting it to have the same effect as on `get_ads_perf`.
 
 ## When to Use
 
@@ -309,7 +336,7 @@ Amazon's anyway. So:
   asked for, add a separate key for the Amazon id rather than gluing both into one string.
 
 Full convention, including the managed-group and product-ad exceptions:
-[`references/platform-notes.md`](references/platform-notes.md) -> "Naming things in your
+[`references/platform-notes/naming-in-answers.md`](references/platform-notes/naming-in-answers.md) -> "Naming things in your
 answer".
 
 Remember: **the section headers and labels below are structural placeholders (shown in English here) — always regenerate them in the user's own language**, not copy the English (or any other) wording verbatim (see "Output Language" above).
@@ -456,9 +483,7 @@ Follows the shared error envelope used by all three underlying tools (`isError`/
 
 ## Not Covered by This Skill
 
-- Weekly-cadence recap → `sparkx-weekly-ads-report`
+The routes for questions this skill does not answer are in "Not this skill? Go here" near the top.
+
 - Quarterly/QBR strategic review → `quarterly-ads-report` (not yet built)
-- Deep root-cause attribution on a single campaign → [ACOS root-cause investigation example](../sparkx-query-ads-performance/references/example-acos-root-cause-investigation.md)
 - SKU-level margin/profitability analysis (needs the customer's own cost data, not just ad data)
-- Search-term negatives and harvesting → `sparkx-search-term-diagnosis` (if installed)
-- Restoring bids / budgets / managed-group settings after a promotion → `sparkx-promo-reset` (if installed)

@@ -1,6 +1,6 @@
 # Scoring: The Normative Algorithm
 
-This file is **normative**. [`reference-implementation.md`](reference-implementation.md) carries the
+This file is **normative**. [`reference-implementation.py`](reference-implementation.py) carries the
 same rules as code; where the two disagree, this file wins and the code is the bug. Apply the rules
 as code — port the reference implementation, or write your own against it — and check the result
 against the case table at the end of this file before reporting anything.
@@ -150,7 +150,7 @@ into `ai_on_days` yourself: **`ai_on_days = period_end - ai_first_on_date`**, in
 > Until a coverage rule exists, **disclose any graded campaign whose `ai_first_on_date` falls inside
 > the window, with the number of days covered**, so the reader knows the period is mixed.
 
-`parse_campaign_date()` in [`reference-implementation.md`](reference-implementation.md) handles
+`parse_campaign_date()` in [`reference-implementation.py`](reference-implementation.py) handles
 every shape observed so far; copy it rather than writing a new parser.
 
 > `campaignAiStudyDate_` is listed only as an "AI managed lifecycle date" with no further definition
@@ -298,6 +298,10 @@ only line whose tables consume `order_spend_delta`.
 
 ## D. Grade
 
+**The unit graded is a campaign.** Everything in this section runs per campaign row. The
+group rollup in section E counts those bands; it never assigns a band to the group, and
+no field in `scored.json` carries one.
+
 Branch on the managed group's objective (`aiGroup.targetType`):
 
 | `targetType` | Objective | Table |
@@ -409,7 +413,7 @@ wrong, whoever produced it.**
 
 Two kinds, and the difference matters:
 
-- **13 executable cases** live in [`reference-implementation.md`](reference-implementation.md) as
+- **13 executable cases** live in [`reference-implementation.py`](reference-implementation.py) as
   the `cases` list. `run_cases(crit)` re-runs them against
   `criteria/samples/source-standard-v1.yaml` and raises on any mismatch. Six are real rows from the
   source workbook, checked against the grade that workbook computed for itself.
@@ -494,6 +498,16 @@ Re-check both after any change to this file, to `recommendation-rules.md`, or to
 - 竞价上限：高于 CPC 时不报
 - 竞价上限：百分比型不参与该比较
 - 竞价上限：未设范围或 CPC 不可得时不报
+- 竞价上限：组均值未超但组内有单条活动超限时，另行报出（与组级结论并列，不替代）
+- 竞价上限：活动级扫描不设花费下限——花费随结果报出，由读者判断量级
+- 竞价上限：币种不可比时，活动级扫描同样静默（与组级同一套前置条件）
+
+### AI 人格的逐项取值
+
+- 人格逐项：读组的 `action_space`，不读组内各活动行——行动空间是组的属性、复制在每行上，按行统计会翻倍
+- 人格逐项：`<space>AiPersonality` 缺失表示该广告类型没有这个行动空间，不是取值，不计入
+- 人格逐项：全部相同且等于组级人格 → `uniform=true, matches_group=true`，可据此说「逐项这层从未被动过」
+- 人格逐项：一个取值都没有时 `uniform=None`，不得读成「一致」
 
 ### B3 开启时长回落
 

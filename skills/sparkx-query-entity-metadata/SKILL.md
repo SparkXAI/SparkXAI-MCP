@@ -14,10 +14,23 @@ description: >-
   预算使用率, 当前预算使用率, 剩余预算, 预算还剩多少, 超预算, 预算状态, 预算内时长,
   最近超预算时间, 预算跑满, 昨日日终预算使用率, 昨日日终剩余预算
 metadata:
-  version: 1.4.13
+  version: 1.4.14
 ---
 
 # Query Entity Metadata Skill
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## MCP Tool
 
@@ -31,7 +44,7 @@ Profile scope is resolved from the authenticated bearer token. `profileIds` is *
 
 ## Platform-Wide Rules
 
-**Before using this tool, read [`references/platform-notes.md`](references/platform-notes.md)** — it covers auth flow, permission scopes, error handling, pagination tables, the Ratio Metric Display Rule (including `targetAcos`), currency rules, the tool-selection decision tree, and implicit inference rules shared across all 3 read tools. That file ships inside this same skill folder, so it travels with this skill regardless of how it's packaged/installed. This SKILL.md only covers what's specific to `get_entity_metadata`.
+**Before using this tool, read the index [`references/platform-notes.md`](references/platform-notes.md)** and open the topic file you need — together they cover auth flow, permission scopes, error handling, pagination tables, the Ratio Metric Display Rule (including `targetAcos`), currency rules, the tool-selection decision tree, and implicit inference rules shared across all 3 read tools. That file ships inside this same skill folder, so it travels with this skill regardless of how it's packaged/installed. This SKILL.md only covers what's specific to `get_entity_metadata`.
 
 ## When to Use
 
@@ -101,7 +114,7 @@ When you only need a few fields, pass `select` to return just those — it notic
 - ✅ **`currency` is the one field `select` never drops.** On a multi-profile read the server re-adds each row's `currency` after applying your projection, so you cannot accidentally strip the only thing that makes the amounts interpretable.
 - ⚠️ **`profileId` is NOT preserved that way — list it yourself.** On any multi-profile query with `select`, always include `profileId`; without it two stores on the same currency produce rows you cannot tell apart, and you lose the only handle for attributing a row back to a store.
 - ⚠️ **A `select` of ids alone produces rows you cannot phrase an answer from.** Answers are
-  given by name, not by id (see `references/platform-notes.md` -> "Naming things in your
+  given by name, not by id (see `references/platform-notes/naming-in-answers.md` -> "Naming things in your
   answer"), so whenever the rows will be shown to a user, include that entity's label field -
   `campaignName`, `adGroupName`, `portfolioName`, `aiGroupName`, `asinTitle`, `keywordText`,
   `targetText` - plus the entity's `amazon*Id` if an id was asked for. There is no second
@@ -252,248 +265,28 @@ category or brand ids.
 
 ## Filtering by an id: the field decides the id space, and a mismatch fails silently
 
-**Both id spaces are filterable.** What matters is that the field and the value agree, and
-**the only reliable signal is the field name the value came out of** - per entity. Two
-tempting shortcuts are both wrong:
-
-- **Not digit length.** Length is an observation about today's data, not a contract.
-- **Not which tool returned it.** `get_operation_log` rows carry `entityId` (internal) *and*
-  `amazonEntityId` / `amazonCampaignId` / `amazonAdGroupId` (Amazon) side by side. "It came
-  from the log, so it is an Amazon id" is false.
-
-**The per-entity field tables in
-[`references/field-reference.md`](references/field-reference.md) are the source of truth.**
-The examples below are orientation, not a lookup table - check the entity you are actually
-querying:
-
-| Example field | Holds |
-|---|---|
-| `campaignId`, `adGroupId`, `targetId`, `keywordId`, `productAdId`, `negativeKeywordId`, `negativeTargetId`, `aiGroupId` | the **internal** id (`aiGroupId` has no Amazon counterpart) |
-| `amazonCampaignId`, `amazonAdGroupId`, `amazonKeywordId`, `amazonTargetId`, `amazonAdId`, `amazonPortfolioId` | the **Amazon** id |
-
-**A null `amazonCampaignId` is "not assigned yet", not "no campaign".** A campaign whose Amazon id has not come back carries a negative placeholder downstream; the tool never shows you that number - it nulls the field and adds **`amazonCampaignIdText`** with display text, then says so in `meta.hint`: `A null amazonCampaignId means that the Amazon campaign ID is not yet available.`, or `For an unavailable Amazon campaign ID, use amazonCampaignIdText verbatim in the report.` when the text is there. Quote `amazonCampaignIdText` as it came back - never invent an id, never print the negative number, and never report the campaign as missing.
-
-⚠️ **`portfolioId` means opposite things on different entities** - and this is exactly why
-the field name has to be read *per entity* rather than pattern-matched:
-
-| Where | `portfolioId` holds |
-|---|---|
-| on `campaign` | the **Amazon** portfolio id (the value that matches `portfolio.amazonPortfolioId`) |
-| on `portfolio` | the **internal** portfolio id |
-
-So filtering by an Amazon id is perfectly normal, and is the documented way in when that is
-the id you hold: filter on `amazonCampaignId`, then take the matched row's internal
-`campaignId` for anything that needs it.
-
-**The failure mode is putting a value in a field belonging to the other space**, e.g. taking
-`amazonCampaignId` off a performance or log row and passing it as `campaignId`. That filter
-is valid and passes every check - it simply matches nothing, so you get **`0` rows and no
-error**. An empty result then reads exactly like "this entity cannot be filtered by
-campaign", which is the wrong conclusion to hand the user.
-
-- **Track which field each id came out of**, and carry that with it. When a value has been
-  copied between steps and you are no longer sure, re-read it rather than guessing.
-- **Which ids a row carries varies by entity - look it up rather than assuming.** For
-  AdsList entities that have an Amazon counterpart, a row exposes the id pair for that
-  entity; parent references are generally internal-only. An `adGroup` row has `adGroupId`
-  and `amazonAdGroupId` but **no `amazonCampaignId`**, and its `campaignId` is the internal
-  parent id - so to report that parent in Amazon terms you query the campaign entity. Not
-  every entity fits the pattern: `aiGroup` has no Amazon id at all, and `placement` does
-  return `amazonCampaignId` alongside the internal one. The per-entity tables in the field
-  reference are the only reliable answer.
-- **Before reporting an empty result**, check the field/value pairing. Say "no rows matched"
-  only after that, and never generalise it into "filtering is not supported here".
-
-**This is a wrong-*value* failure, not a wrong-*field* one** - the distinction matters,
-because the next section is about the opposite case. A filter **field** that is not in the
-entity's whitelist throws; a **value** belonging to the other id space passes every check and
-just matches nothing. Loud failures you will see. This one you have to look for.
-
-⚠️ **`automationRule` accepts only `amazonCampaignId`** - it **requires** that filter and
-has no internal-id equivalent. That is a restriction specific to it, not the general rule.
+Both id spaces are filterable. The field and the value must agree, and the only reliable signal
+is **the field name the value came out of** - not its digit length, and not which tool returned
+it. A mismatch is a valid filter that matches nothing: zero rows, no error. Per-entity id fields
+and the traps are in [`references/ids-and-money.md`](references/ids-and-money.md) - read it before
+filtering on any id.
 
 ## AdsList filter and sort rules (enforced - you get an error, not a silent fallback)
 
-**Scope: the AdsList entities only** - `profile`, `campaign`, `adGroup`, `target`, `keyword`,
-`negativeKeyword`, `negativeTarget`, `productAd`, `portfolio`, `placement`. `aiGroup`,
-`aiGroup_schedule`, `asin`, `automationRule` and the five suggestion entities (`amcAudience`,
-`keywordGroup`, `suggestedKeyword`, `suggestedTarget`, `suggestedBid`) come from other
-providers and **do not share these validations** - each has its own, so check the entity's own
-section rather than assuming either way. `aiGroup`, for example, now **rejects** a bad sort
-instead of absorbing it: more than one `orderBy` rule (`aiGroup supports exactly one orderBy
-rule`), a field outside its sortable list, or a direction that is neither `ASC` nor `DESC` are
-all errors. Earlier guidance here said it silently took the first rule and treated anything but
-`ASC` as descending - that is no longer true.
-
-The AdsList service used to fail silently on several of these. **It now rejects them**, so a
-request that would once have quietly returned the wrong rows returns an error instead. Build
-requests to these rules rather than discovering them at runtime.
-
-⚠️ **Unknown filter keys are now rejected on every entity, not just AdsList** - and this is the
-failure that used to be worst, because an ignored filter returned a full unfiltered page that
-looked like a successful answer. `asin`, `asset`, `sdAudience`, `automationRule` and `pageAsins`
-each have a key whitelist; `pageAsins` and the suggestion entities also reject keys they do not
-document. A misspelled key (`asins` for `asin`) is an error now, never a silent full scan.
-
-**On `entity=asin` the *shape* of the value is checked too.** These used to be skipped and are
-now `invalid_params`:
-
-| Field | Rejected shapes |
-|---|---|
-| `asin` / `parentAsin` / `sku` / `asinInventoryStatus` | numbers, `notin`, `like`, `{"in": <not an array>}` |
-| `asinBrand` | bare arrays and `{"in": ...}` |
-| `asinTitle` | a bare string |
-| `asinIsDelete` | strings and booleans |
-| the three eligibility-status fields | arrays |
-| `productLineParentName` | any other object or array |
-| range fields (`asinBsr`, `asinPrice`, inventory, availability days) | a scalar, or an empty object - including an availability window that would otherwise be ignored |
-
-**Empty arrays and `null` values behave differently per entity** - there is no rule that covers
-all of them:
-
-| Entity | Empty array | `null` value |
-|---|---|---|
-| `asin` | rejected | counts as "not passed" |
-| AdsList entities | rejected | **not** dropped - the field becomes an `eq` comparison against `null`, which is not the same as omitting it. Pass a real value or leave the field out |
-| `aiGroup` | rejected (`must contain at least one non-null value`) | **rejected** (`cannot be null`), and a list containing `null` is rejected too |
-| `asset`, `sdAudience` | **accepted and ignored** - `assetSubType: []` comes back unfiltered | counts as "not passed" |
-
-So on `asset` and `sdAudience` a malformed filter can still pass silently; check the row count
-against what you expected there rather than assuming an error would have caught it. `productLineParentId` / `productLineChildId` now accept a plain array of integers
-as a synonym for `in`, while `{"in": ["abc"]}` is a parameter error rather than a raw number
-parse failure.
-
-Two consequences for how you work. A rejected filter means the field name or the value shape is
-wrong - re-read the field table rather than dropping the filter and reporting the unfiltered
-rows as an answer. And when a filter returns every row, **check the filter against the result
-before concluding anything**: a correct condition can legitimately match everything (every
-campaign really is `enabled`), while on `asset` and `sdAudience` it may instead mean the filter
-was ignored. The row count alone does not tell you which.
-
-**1. Paging and `total` (this one applies to every paginated entity).** `meta.total` is the
-exact number of matching rows - use it directly, **do not page through results to count
-anything.** `meta.hasNextPage` is derived from `total` when the downstream supplies one; when
-it does not, `total` is omitted and `hasNextPage` falls back to "this page came back full", so
-a completely full last page can report `hasNextPage: true` and cost one extra empty request.
-`automationRule`, `aiGroup_schedule` and the five suggestion entities (`amcAudience` / `keywordGroup` / `suggestedKeyword` / `suggestedTarget` / `suggestedBid`) are not paginated at all and carry none of these.
-
-**2. Only `>=` and `<=` exist.** `>` and `<` are **rejected**:
-`Strict comparison operators > and < are not supported ... do not substitute them unless
-intended.` If you need a strict bound, use the inclusive one and drop the boundary rows
-yourself.
-
-**3. One operator per field**, except the `>=` + `<=` pair, which may be combined into a
-range. Anything else is rejected (`supports only one operator, except the combined inclusive
->= and <= range`).
-
-**3b. A range must be closed - a lone `>=` or a lone `<=` is rejected.** `One-sided range
-filters are not supported for AdsList field '<field>'. A closed inclusive range requires both
->= and <= bounds. Do not invent a missing bound or remove the requested restriction.` Take the
-error at its word: when the user asked for "budget over 50", do not silently add an upper
-bound you made up, and do not drop the condition and report unfiltered rows as if they matched.
-Either supply a bound you can justify (the entity's own maximum, a figure the user gave) and
-say which one you used, or page the rows and apply the threshold yourself.
-
-**4. The operator set is exactly** `in`, `notin`, `like`, `!=`, `ne`, `>=`, `<=`. Anything else
-is rejected, including **`eq`** - equality is expressed by assigning the value directly
-(`{"campaignState": "enabled"}`), not by `{"eq": ...}`. An empty operator object and a `null`
-operator value are both rejected too.
-
-**4b. `campaignState` and `costType` values are validated, case-sensitively.** A bad value is
-rejected with `Invalid <field> '<value>'. Allowed values (case-sensitive): [...]` instead of
-silently returning nothing, so `"Enabled"` and `"ENABLED"` now fail rather than looking like
-"no campaigns". `campaignState` accepts `enabled` / `paused` / `archived`; `costType` accepts
-`cpc` / `vcpm`, plus the empty string.
-
-Two things about `costType` that the value list does not show:
-
-- **`cpc` means "not vcpm", not "stored as cpc".** SP campaigns store an empty `costType`, so
-  an equality match on `cpc` would miss all of them. The filter is rewritten to `!= vcpm`, the
-  same definition the campaign page uses, and campaign rows report a blank stored value back
-  as `cpc`. The empty string is accepted as a filter value for the same reason - it is the
-  only enum field where blank is legal.
-- **Selecting both values is not a filter.** `{"costType": {"in": ["cpc", "vcpm"]}}` covers
-  every campaign, so the condition is dropped before the call. Excluding both
-  (`{"notin": ["cpc", "vcpm"]}`) matches nothing and is rejected outright:
-  `Filter 'costType' excludes both cpc and vcpm, which matches no campaign`.
-
-**5. `orderBy` is validated.** It throws on: more than one rule (`AdsList supports exactly one
-orderBy rule`), any sort on `placement`, a field that is not sortable for that entity, or a
-direction other than `ASC` / `DESC`. So a bad sort field no longer silently degrades to the
-default order - the call fails, which is what you want before reporting a "Top N".
-
-**6. `like` is always "contains".** Every `%` you write is stripped. A literal `%` cannot be
-matched. **Exact matching is still available** - pass the bare value, which maps to equality:
-`{"campaignName": "Exact Campaign Name"}` (a bare array maps to `in`).
-
-**7. `placement` has no sorting and an unstable page order.** `orderBy` on it is rejected, and
-`meta.hint` says `Page order is not stable.` Never take "Top N placements" from its page order.
-(The earlier gap where Sponsored Brands adjustments were not returned **has been fixed**: SB
-now expands to `topOfSearch` / `home` / `detailPage` / `other`, SP to `topOfSearch` /
-`productPage` / `restOfSearch` / `siteAmazonBusiness`. Rows with no adjustment value are
-still skipped.) `topOfSearch` means a different placement on SP than on SB — see
-`references/enum-i18n.md`.
+These apply to the AdsList entities only - `profile`, `campaign`, `adGroup`, `target`, `keyword`,
+`negativeKeyword`, `negativeTarget`, `productAd`, `portfolio`, `placement`. The other entities
+have their own validations; check the entity's own section. A rule broken here comes back as an
+error, not as a silent fallback. **Read
+[`references/filter-and-sort-rules.md`](references/filter-and-sort-rules.md) before you build
+`filters` or `orderBy` for these entities.**
 
 ## Money is per store
 
-Monetary fields returned by the **AdsList entities** - campaign daily budget, ad group
-default bid, target/keyword bid, portfolio budget, profile budget cap - are **configuration**
-values set per marketplace, so **they stay in each profile's local currency and are not
-FX-converted.**
-
-(This covers the **AdsList entities and `asin`** only. `aiGroup`, `aiGroup_schedule` and
-`automationRule` come from different providers and their currency semantics are **not
-established** - do not infer them either way.)
-
-- **Always prefer a row's own `currency` when it is present** - it is emitted whenever the
-  underlying row has one, on single- and multi-profile reads alike. `meta.currency` is only a
-  fallback for rows that carry none.
-- **Single profile**: `meta.currency` is that store's currency code and covers rows that have
-  no `currency` of their own.
-- **Multiple profiles**: `meta.currency` is **omitted**, and each row is **expected** to carry
-  its own `currency` - use the row's own value. `meta.hint` says the same thing.
-- **On AdsList entities the key is always present, but the value may be `null`** when the profile or its currency could not be resolved (a `meta.hint` says so too). On `asin` the key is
-  simply omitted in that case. Then look the row's `profileId` up in `get_user_authorized_context`. **If it is
-  still unknown, stop**: do not assume USD, do not compare or total that amount against
-  another row, and do not reuse it as the basis of a write. Say the currency could not be
-  determined.
-- **Never compare or sum amounts across currencies.** Group by currency, or convert
-  explicitly and say that you did. A single "total budget" spanning a EUR store and a USD
-  store is not a number you can state.
-- *Transitional*: an older build labelled the whole multi-profile result `USD` **without**
-  converting these config amounts. If you meet that, ignore the envelope label and attribute
-  per row.
-- **Before writing an amount, re-read it with a single `profileId`.** That is the only form
-  where the value and its currency are unambiguous. This applies to `previousBid`, to a
-  `setTo` amount, and to the base of any percentage change.
-
-**`get_ads_perf` is deliberately different.** Its money is *performance* (`Spend`, `Sales`,
-`CPC`, `CPA` ...) and multi-profile queries **do** normalise it to USD so stores can be
-compared. So a `dailyBudget` from this tool and a `Spend` from that one are **not
-comparable across stores** without converting one of them. (Within a single store both are
-that store's currency and compare fine.)
-
-A multi-profile read looks like this - note there is **no `meta.currency`**:
-
-```json
-{
-  "isError": false,
-  "toolName": "get_entity_metadata",
-  "data": {
-    "rows": [
-      {"profileId": "111", "campaignId": 1, "dailyBudget": "100.00", "currency": "USD"},
-      {"profileId": "222", "campaignId": 2, "dailyBudget": "10000", "currency": "JPY"}
-    ],
-    "rowCount": 2
-  },
-  "meta": {
-    "effectiveProfileIds": [111, 222],
-    "hint": "Amounts remain in each profile's local currency. Use each row's currency and do not compare or sum across currencies without explicit conversion. Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."
-  }
-}
-```
-
-$100.00 and ¥10,000 are **not** addable, and the larger number is not the larger budget.
+AdsList configuration amounts (campaign daily budget, ad group default bid, target / keyword bid,
+portfolio budget, profile budget cap) stay in each profile's **local currency and are never
+FX-converted**. Prefer each row's own `currency`; `meta.currency` is only a fallback, and a `USD`
+there may mean the lookup failed. Never sum amounts across stores or label a multi-store total as
+USD. Which entities carry which currency field: [`references/ids-and-money.md`](references/ids-and-money.md).
 
 ## Filter Syntax
 
@@ -661,7 +454,7 @@ On error, the response instead follows the shared error envelope described in Pl
   - [`entity: campaign` budget usage](references/budget-usage.md)
   - [Suggestion entities](references/suggestion-entities.md)
   - [SB / SD creation entities (`brandEntity` / `store` / `pageAsins` / `asset` / `sdAudience`)](references/sb-sd-creation-entities.md)
-- Enum i18n (ZH/EN/JA display labels for all enum values — use this when presenting enum fields to the user or translating between API values and localized display text): [`references/enum-i18n.md`](references/enum-i18n.md)
+- Enum i18n (ZH/EN/JA display labels for all enum values — use this when presenting enum fields to the user or translating between API values and localized display text): [`references/metadata-enum-i18n.md`](references/metadata-enum-i18n.md)
 - Automation-rule reading guide (query-surface boundary, mode detection, rule semantics, conditions/actions/schedules): [`references/automation-rule-reading.md`](references/automation-rule-reading.md)
 - Managed-group customer display (localized UI labels, product sections, rule names, output shape): [`references/managed-group-display.md`](references/managed-group-display.md)
 - Query examples:

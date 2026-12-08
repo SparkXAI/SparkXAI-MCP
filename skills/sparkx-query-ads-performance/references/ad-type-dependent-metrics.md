@@ -78,7 +78,7 @@
 
 ### AI 专属指标 — campaign 日粒度
 
-campaign 小时查询和 keywordPlacement 的四个 AI 指标都没有可用值。**不要用其中任一种形态去抓这些行**：已发布版本的 `AISpend` / `AISales` 返回 `0`、`AIACOS` / `AIROAS` 返回 `null`，`pre` 上四个全是 `null`（版本对照表在 `platform-notes.md`），所以 `AISpend IS NULL` 和 `AISpend = 0` 各自只在一个环境成立。小时行靠发起的查询来认，不靠 AI 值；两种形态都不是真的零。
+campaign 小时查询和 keywordPlacement 的四个 AI 指标都没有可用值。**不要用其中任一种形态去抓这些行**：现在四个都返回 `null`，旧版本服务对 `AISpend` / `AISales` 返回 `0`（见 `platform-notes/empty-and-inflated-results.md`），所以 `AISpend IS NULL` 会漏掉旧数据里的这些行。小时行靠发起的查询来认，不靠 AI 值；两种形态都不是真的零。
 
 | 指标 | 说明 |
 |------|------|

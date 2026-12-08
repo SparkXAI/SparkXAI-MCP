@@ -162,6 +162,7 @@ Action type filter (coarse-grained, 14 categories). Always pass an object with e
 ```json
 {"operator": "IN", "values": ["Bid Increased", "Bid Decreased"]}
 ```
+`operator` may also be `NOT_IN` (every action type except these, intersected with `entities`). Values are case-insensitive.
 
 Valid values:
 | User says | Value |
@@ -188,6 +189,7 @@ Operation type filter (fine-grained). More precise than `actionType`. Always pas
 ```json
 {"operator": "IN", "values": ["Campaign Paused", "DailyBudget Increased"]}
 ```
+`operator` may also be `NOT_IN`, e.g. `{"operator": "NOT_IN", "values": ["Campaign Label Changed"]}` to drop label noise. Values are case-insensitive. See SKILL.md "Excluding noise and getting a pageable query".
 
 ⚠️ **Only use the exact string values listed below.** Do not invent or guess values outside this table.
 
@@ -219,7 +221,7 @@ Operation type filter (fine-grained). More precise than `actionType`. Always pas
 | `campaign` | `Bid Adjustment Automated` |
 | `campaign` | `Bid Adjustment Decreased` |
 | `campaign` | `Bid Adjustment Increased` |
-| `campaign` | `Campaign Label Changed` |
+| `campaign` | `Campaign Label Changed` (usually noise - see SKILL.md "Excluding noise and getting a pageable query") |
 | `adGroup` | `AdGroup Added` |
 | `adGroup` | `AdGroup Archived` |
 | `adGroup` | `AdGroup Enabled` |
@@ -230,7 +232,7 @@ Operation type filter (fine-grained). More precise than `actionType`. Always pas
 | `adGroup` | `Bid Optimization For Conversions` |
 | `adGroup` | `Bid Optimization For Page Visits` |
 | `adGroup` | `Bid Optimization For Viewable Impressions` |
-| `adGroup` | `AdGroup Label Changed` |
+| `adGroup` | `AdGroup Label Changed` (usually noise - see SKILL.md "Excluding noise and getting a pageable query") |
 | `productAd` | `ASIN Added` |
 | `productAd` | `ASIN Archived` |
 | `productAd` | `ASIN Enabled` |
@@ -415,7 +417,7 @@ Placement type filter. Narrows placement operations to specific placement types.
 | profileId | long | Profile ID |
 | aiGroupName | string | AI managed group name (present on aiGroup-related logs) |
 | amazonCampaignId | long | Amazon campaign ID — **this is the id to report** when the user asks for one; it is not the internal `campaignId` the write tools take |
-| campaignName | string | Campaign name — **answer with this** unless an id was explicitly asked for (see `platform-notes.md` -> "Naming things in your answer") |
+| campaignName | string | Campaign name — **answer with this** unless an id was explicitly asked for (see `platform-notes/naming-in-answers.md` -> "Naming things in your answer") |
 | campaignType | string | Campaign type |
 | amazonAdGroupId | long | Amazon ad group ID (null if not applicable) |
 | adGroupName | string | Ad group name (null if not applicable) |
@@ -475,4 +477,4 @@ supports and with the caveats in SKILL.md - it is not a free-form source filter.
 **What it is not good for**: counting usage across a period (older rows carry no source, so
 any total is a floor), or any claim that rests on `null` meaning something.
 
-**Enum i18n**: When presenting enum values to the user or translating between API values and display labels, consult [`enum-i18n.md`](enum-i18n.md) for the complete ZH/EN/JA mapping of all enum fields documented above.
+**Enum i18n**: When presenting enum values to the user or translating between API values and display labels, consult [`log-enum-i18n.md`](log-enum-i18n.md) for the complete ZH/EN/JA mapping of all enum fields documented above.

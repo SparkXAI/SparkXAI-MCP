@@ -2,6 +2,27 @@
 
 本文件记录 SparkX AI MCP Skills 与配套文档的版本变化。
 
+## [1.4.3] - 2026-12-08
+
+### 新增
+
+- **`get_aba_search_term_rank`** —— 独立的 ABA 搜索词工具，写进 **`sparkx-query-market-data` `1.0.2` -> `1.0.5`**：ABA 周度搜索词排名与 Top3 点击 ASIN，并把三种"没数据"分开——某周没有行、有排名但没带 Top3、整周不在返回范围内。三者含义不同，只有其中一种才是"没有需求"。Skill 的 `mcp_tools` 和权限随之更新。
+- **响应自描述。** 成功响应可以带 `meta.actions`，失败响应可以带 `recoveryActions`：都是入参完整、可以原样提交的后续调用。Skill 里写清了哪种调用会给哪种动作，以及同样重要的——哪些**不会**给：
+  - `next`：所有分页读工具都有，但 `query_labels` / `query_label_resources` **没有**（它们的分页字段在 `data` 不在 `meta`），`get_market_search_perf` 也没有（它不分页，只截断）。
+  - `split` / `narrow`：`get_operation_log` 结果不完整时给出，含触发阈值（单个 `operationType` 占返回广告日志行 ≥80%，且统计行数 ≥20），并写明单实体 `split` 仍不保证能翻页。
+  - `alternate`：`get_ads_perf` 近期日粒度 campaign 查询返回空时给出。**提交前必须检查**：它会原样保留你的 `metrics`、`orderBy` 和筛选，而小时级没有 DPV、视频和展示份额这些列，照搬提交会直接 `unknown field` 失败。小时级的 AI 指标是 null；回卷到天要只加总可加指标，并把所有比率按合计值重算。
+  - `readBack`：写成功后给出，指向 `get_entity_metadata`。`create` / `copy` / `createFromKeywordList` 没有，两阶段确认的 Phase 1 没有，失败调用（含 `ambiguous_write`）没有，标签和词库工具则完全没有。它**只回一页**；`updateBusinessPlacementBid` / `updateOffAmazonStrategy` 的 `select` 里根本没有你改的那个字段——所以跟着它走本身不构成验证。
+  - `recover`：只在 `profile_out_of_range` 和越权形态的 `invalid_params` 上给出；重试要取**原请求店铺与新授权店铺的交集**，不能改用整份授权列表。
+- **`capabilities` 与 `intentRoutes`** 写进 `get_user_authorized_context`：前者是当前连接实际可见的工具——不在列表里就是不可用，直接说明而不是调一次再转述报错；后者是自然语言意图到工具的路由表，其 `arguments` 是带 `<...>` 占位符的**模板**，是"原样提交"规则唯一不适用的地方。
+- **`sparkx-ai-managed-audit` 新增 Mode C**：HTML 报告出口，同时按实跑修正九处。
+
+### 变更
+
+- **Skill 树做了结构整理。** 共用的参考文本改为由单一来源生成，同一条规则不会再在各 Skill 之间漂移：`platform-notes.md` 拆成九个文件（授权与权限、错误、分页、日期与时区、币种与比率、工具选择、空结果与虚高、常见坑、答复中的命名），`sparkx-query-entity-metadata` 的字段参考拆成六个，`sparkx-ai-managed-audit` 的参考实现从代码围栏搬进 `.py` 文件。`sparkx-product-diagnosis` 的 SKILL.md 从 774 行降到 318 行，其余移入 references。此前多个 Skill 同名但内容不同的参考文件已按用途改名拆开。
+- **搜索词报表按显式选择的广告类型限定。** 省略 `queryType` 返回 SP/SB 集合；要查 SD matched target，必须在 `campaign.campaignType_` 过滤里显式选 `sponsoredDisplay`，并省略 `queryType` 或用 `product`。
+- **全部 Skill 一律进一个 patch 位**，这样已安装的副本会被判为过期并替换：`sparkx-query-ads-performance` `1.4.12` -> `1.4.13`，`sparkx-query-entity-metadata` `1.4.13` -> `1.4.14`，`sparkx-query-operation-log` `1.3.10` -> `1.3.11`，`sparkx-create-ai-group` `1.2.8` -> `1.2.9`，`sparkx-edit-ai-group` `1.2.8` -> `1.2.9`，`sparkx-delete-ai-group` `1.0.12` -> `1.0.13`，`sparkx-edit-ads` `1.3.1` -> `1.3.2`，`sparkx-create-campaign` `1.2.1` -> `1.2.2`，`sparkx-manage-keyword-list` `1.0.1` -> `1.0.2`，`sparkx-weekly-ads-report` `1.1.7` -> `1.1.8`，`sparkx-monthly-ads-report` `1.2.5` -> `1.2.6`，`sparkx-ads-structure-analysis` `1.1.8` -> `1.1.9`，`sparkx-product-diagnosis` `1.2.6` -> `1.2.7`，`sparkx-asin-deep-dive` `1.0.1` -> `1.0.2`，`sparkx-search-term-diagnosis` `1.1.0` -> `1.1.1`，`sparkx-sqp-insight` `1.0.3` -> `1.0.4`，`sparkx-category-scorecard` `1.0.3` -> `1.0.4`，`sparkx-promo-prep` `1.0.1` -> `1.0.2`，`sparkx-promo-monitor` `1.0.0` -> `1.0.1`，`sparkx-promo-reset` `1.1.1` -> `1.1.2`，`sparkx-ai-managed-audit` `1.0.0` -> `1.0.1`，`sparkx-manage-sa-labels` `1.0.0` -> `1.0.1`。
+- `.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json` 和 `.codex-plugin/plugin.json` 从 `v1.4.2` 升到 `v1.4.3`；`skills/manifest.json` 同步。
+
 ## [1.4.2] - 2026-12-01
 
 ### 新增

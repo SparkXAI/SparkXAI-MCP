@@ -8,7 +8,7 @@ description: >-
   group (use sparkx-edit-ai-group), editing config (use sparkx-edit-ai-group), or creating a group (use
   sparkx-create-ai-group).
 metadata:
-  version: 1.0.12
+  version: 1.0.13
 ---
 
 # Delete AI Managed Group
@@ -16,7 +16,7 @@ metadata:
 Delete (archive) a managed group via `delete_ai_managed_group`. This is
 **destructive and cannot be undone** (`destructiveHint=true`) - treat it with more
 care than any read or edit. Read
-[`references/platform-notes.md`](references/platform-notes.md) once first (auth,
+[`references/managed-group-platform-notes.md`](references/managed-group-platform-notes.md) once first (auth,
 response envelope, generic errors, the separate delete scope).
 
 **Scope**: `amazon_sa_managed_group_delete:write` - separate from the create/edit scope
@@ -30,6 +30,19 @@ than retrying.
 fail-fast error and **nothing is archived**. Treat that error as "the group
 couldn't be identified", not as "the group was partially deleted": re-read the group with
 `get_entity_metadata(entity='aiGroup')` and confirm its state before doing anything else.
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## What "delete" does - and the campaign disposal choice
 
@@ -206,7 +219,7 @@ So one sentence can legitimately mix the two id spaces: the group by its own id,
 campaigns by Amazon's. What is never acceptable is presenting the internal `campaignId` as
 "the campaign ID".
 
-Full convention: [`references/platform-notes.md`](references/platform-notes.md) -> "Naming
+Full convention: [`references/managed-group-platform-notes.md`](references/managed-group-platform-notes.md) -> "Naming
 things in your answer".
 
 ## Response & errors
@@ -216,7 +229,7 @@ with a read.
 
 Errors come back as `{ "isError": true, "data": { "error": "...", "recoveryHint":
 "..." } }` - relay `recoveryHint` when present. (Some failures instead use the top-level
-`errorType` shape (pipeline-level failures: auth, rate-limit, downstream, timeout) documented in `references/platform-notes.md`; check `isError`
+`errorType` shape (pipeline-level failures: auth, rate-limit, downstream, timeout) documented in `references/managed-group-platform-notes.md`; check `isError`
 first, then read the top-level `errorType`.) It isn't always populated (some come
 back generic, e.g. `"Resource Not Found"`, `"aigroup AI is running"`), so map them:
 
@@ -236,5 +249,5 @@ to the user that a group "exists but you lack access" (or the reverse) based on 
 string.
 
 ## Reference files
-- [`references/enum-i18n.md`](references/enum-i18n.md) - managed-group campaign type, status, goal, and action-setting labels used during preflight and confirmation
-- [`references/platform-notes.md`](references/platform-notes.md) - shared write-tool behavior (auth, separate delete scope, response envelope, generic errors)
+- [`references/managed-group-enum-i18n.md`](references/managed-group-enum-i18n.md) - managed-group campaign type, status, goal, and action-setting labels used during preflight and confirmation
+- [`references/managed-group-platform-notes.md`](references/managed-group-platform-notes.md) - shared write-tool behavior (auth, separate delete scope, response envelope, generic errors)

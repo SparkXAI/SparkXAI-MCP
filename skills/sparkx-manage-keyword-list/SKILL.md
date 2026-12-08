@@ -15,7 +15,7 @@ description: >-
   live campaign (use sparkx-edit-ads), or for tagging existing objects
   (use sparkx-manage-sa-labels).
 metadata:
-  version: 1.0.1
+  version: 1.0.2
 ---
 
 # Manage Keyword Lists
@@ -35,8 +35,21 @@ means the token lacks the scope, not that the feature is off.
 | `update_keyword_list` | One `target` per call: `keywords`, `products` or `visibility` |
 | `delete_keyword_list` | 1-20 lists, **always two-phase** |
 
-Call `get_user_authorized_context` first. **One unauthorized profile id rejects the whole
+Call `get_user_authorized_context` first. Its response also lists `capabilities` - the tools **this connection can actually see**; a tool missing from that list is unavailable here, so say so instead of calling it and relaying the error. Its `intentRoutes` entries are templates with `<...>` placeholders, not calls to submit as they are - unlike `meta.actions`. **One unauthorized profile id rejects the whole
 request** on every tool here.
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## Read first, almost always
 
@@ -47,7 +60,9 @@ pick. Two filters make that cheap: `nameContains` (with `nameExact`) and `contai
 
 **List mode does not return keywords**, only metadata and counts. To see words, call detail
 mode with `include: ['keywords']`; `page` / `pageSize` then page the *keywords*, and list-only
-filters are ignored. `include` also takes `products` (first 100, `meta.truncated` says whether
+filters are ignored. While `meta.hasNextPage` is true the response also carries a
+`{"rel": "next", ...}` entry in `meta.actions` - your own call with `page` incremented, complete
+and ready to submit as it is. `include` also takes `products` (first 100, `meta.truncated` says whether
 more exist) and `linkedAiGroups` (which groups use the list, with usage flags).
 
 **Rule-based (auto-updating) lists are invisible here**: excluded from list mode, rejected in
@@ -161,4 +176,6 @@ existing keywords will be overwritten by a campaign-side reference. Details in
 3. **Show the shape of the change**: which list, add or remove, how many keywords or products,
    and for visibility what it is going from and to.
 4. **Read the per-list results back** and report `notFound` / `dropped` / `notRemoved` /
-   `REJECTED` explicitly. A partial success is not a success.
+   `REJECTED` explicitly. A partial success is not a success. The keyword-list tools attach
+   **no `readBack` action** to `meta.actions` - that mechanism covers the ad and managed-group
+   write tools only, so this read is yours to build with `get_keyword_list`.

@@ -8,7 +8,15 @@ market-wide.
 
 ⚠️ **Only Seller profiles in US, CA, UK, DE, FR, IT, ES and JP have data.** A Vendor profile or
 any other marketplace returns nothing - say it is out of coverage, never that the store has no
-demand.
+demand. For ABA rank and top-3 clicked ASINs alone, a Vendor profile, a user without SQP
+permission, or a term the store has no SQP row for, use `get_aba_search_term_rank` instead (see
+"ABA without SQP" below).
+
+A Seller profile without a valid SP-API authorization (not authorized, or expired) is also not
+supported by `get_market_search_perf`: the first note says so, and any rows come from data already
+stored for that store. Do not suggest changing the search term or widening the dates. For SQP, tell
+the user to authorize SP-API or pick another store; for ABA rank alone, use
+`get_aba_search_term_rank`, which needs no SP-API authorization.
 
 ## Choosing the grain
 
@@ -163,6 +171,72 @@ competitor. Reporting an own-brand ASIN as a competitor is the mistake this prev
   do not read its presence as proof the term-level data was complete.
 - ABA is an attached column set, not a filter: do not sort or filter the query by ABA values.
 - `ABA.dt` aligns with the SQP week **end** date. Aligning on the start date is off by a week.
+
+## ABA without SQP: `get_aba_search_term_rank`
+
+`get_aba_search_term_rank` reads the same ABA tables directly, by exact search term. Use it when
+`get_market_search_perf` cannot or should not be the entry point:
+
+- the user has no SQP permission (no `sqp:read` scope or no `MCP_tool_SQP_ABA` menu permission);
+- the profile is a **Vendor** profile, or the store has no SP-API / SQP data;
+- the terms are not in the store's SQP rows, so `get_market_search_perf` would return nothing for
+  them (it only attaches ABA to terms that already have an SQP row);
+- the question is only "what is the ABA rank" or "which ASINs get the clicks" for named terms.
+
+| | `get_market_search_perf` | `get_aba_search_term_rank` |
+|---|---|---|
+| Needs | `sqp:read` and `MCP_tool_SQP_ABA` | `amazon_sa_performance_data:read` only |
+| Profile | Seller only | Seller or Vendor; it only decides the marketplace |
+| Terms | any term with an SQP or market row | any term ABA lists, up to 500 exact terms |
+| Returns | SQP columns plus ABA columns on weekly rows | ABA columns only, weekly |
+| Does not return | - | search volume, impressions, clicks, purchases, SQP brand shares (the top-3 ASINs' ABA click and conversion shares are returned) |
+
+Parameters: exactly one authorized `profileIds` entry (from `get_user_authorized_context`),
+`searchQueries` (1 to 500 distinct terms, case-insensitive exact match), `dateStart`, `dateEnd`
+(weeks run Sunday to Saturday, at most 90 days), `userContext`. Same marketplaces as above
+(US, CA, UK, DE, FR, IT, ES, JP); any other marketplace is rejected with
+`Marketplace 'XX' is unsupported for ABA queries`.
+
+Each row is one term in one week: `searchQuery` (the term as stored in ABA), `startDate`,
+`endDate`, and the same 12 ABA columns as above (shares already 0-100; null means no data, not
+zero). The response also carries:
+
+- `termsWithoutData` - requested terms with no ABA row in any week. ABA lists only terms with
+  high search frequency, so this means "no ABA rank", **not** a low rank and not a data fault.
+- `missingWeekEnds` - weeks for which the ABA term-level table has no data in that marketplace and none of the requested terms has a top-3 row either. A gap, not zero.
+  If every requested week is missing, `rows` is empty and `termsWithoutData` is empty: say the
+  weeks are unavailable, do not say the terms have no rank.
+- `meta.hint` - notes to relay, including the aligned dates.
+
+**There is a third kind of gap, and no field names it.** A term can have rows in some weeks and
+none in others *while those weeks do have ABA data* - it simply was not listed that week.
+`termsWithoutData` does not cover it (the term has rows elsewhere) and `missingWeekEnds` does
+not either (the week has data). Only a note says so:
+
+```
+Some terms have no row in some of the weeks that have data: in those weeks the term has no ABA rank (it was not listed), which is not a rank of zero. Do not connect the available points as a continuous trend without saying so.
+```
+
+So count the rows per term before drawing a trend, and name the weeks a term is absent from
+instead of joining the points you have.
+
+**A rank with no top-3 is normal.** `abaTop1Asin` can be null on a row that carries an
+`abaRank`, and the note says why: the top-3 columns are empty **because there is no data, not
+because the shares are zero**. Report them as unavailable for that term and week.
+
+**The whole call runs on a 55-second budget, and running out of it fails the call** - it does
+not return the weeks it already had:
+
+```
+ABA query exceeded its time budget of 55 seconds. Please narrow the date range or reduce the number of search terms.
+```
+
+The budget covers every query the call makes, so many terms across many weeks is what reaches
+it. Split by weeks or by terms and call again; do not read the failure as "no ABA data".
+
+For one term and week the values equal the ABA columns of `get_market_search_perf`. When the user
+also needs volume or share for the same terms and has SQP access, call both and combine them in
+the answer.
 
 ## Coverage limits to state in the answer
 

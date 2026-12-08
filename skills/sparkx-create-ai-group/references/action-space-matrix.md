@@ -157,7 +157,7 @@ mode** keeps its config minus AI-only parameters.
 
 So when verifying a write: check the **switch** first, then its dependents, and treat a
 missing dependent under an off switch as expected. A field's absence never proves the write
-failed. Full rules in the shared [`platform-notes.md`](platform-notes.md) and in
+failed. Full rules in the shared [`managed-group-platform-notes.md`](managed-group-platform-notes.md) and in
 `sparkx-query-entity-metadata`.
 
 **Rule-mode configuration is readable.** If a group runs a rule (Rule/RBA mode), its actual

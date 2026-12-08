@@ -2,7 +2,7 @@
 
 Display labels for enum values in operation log fields. Each row returns the raw `operationType` and its display label `operationTypeText`; present `operationTypeText` verbatim. Use the original API codes from `field-reference.md` for request filters; display labels are not filter values.
 
-### changeBy (changedBy)
+## changeBy (changedBy)
 
 > ⚠️ **`manual` is a read-side display value, not a filter value.** It can come back in
 > `changedBy`, but passing it in `changeBy.values` is **rejected** (case-insensitive, including
@@ -22,7 +22,7 @@ Display labels for enum values in operation log fields. Each row returns the raw
 | `labels` | Labels | 标签 | ラベル |
 | `system` | System | 系统 | システム |
 
-### actionType
+## actionType
 
 | API value | EN | ZH | JA |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Display labels for enum values in operation log fields. Each row returns the raw
 | `Bid Adjustment Setting` | Bid Adjustment Setting | 竞价调整设置 | 入札調整設定 |
 | `AI Group Setting changed` | AI Group Setting Changed | 托管组设置变更 | 管理グループ設定変更 |
 
-### operationType (common examples)
+## operationType (common examples)
 
 | API value | EN | ZH | JA |
 |---|---|---|---|
@@ -67,7 +67,7 @@ Display labels for enum values in operation log fields. Each row returns the raw
 | `Bidding Strategy Up And Down` | Bidding Strategy (SP) Up And Down | 竞价策略(SP)浮动出价 | 入札戦略(SP)動的入札 |
 | `Bidding Strategy Down Only` | Bidding Strategy (SP) Down Only | 竞价策略(SP)仅降低 | 入札戦略(SP)引き下げのみ |
 
-### entity (in response rows)
+## entity (in response rows)
 
 | API value | EN | ZH | JA |
 |---|---|---|---|

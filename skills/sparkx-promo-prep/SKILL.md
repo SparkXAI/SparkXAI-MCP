@@ -9,10 +9,23 @@ description: >-
   or "get my ads ready for Black Friday". Use sparkx-promo-monitor during the event and
   sparkx-promo-reset afterwards; use the edit skills for ordinary changes unrelated to a promo.
 metadata:
-  version: 1.0.1
+  version: 1.0.2
 ---
 
 # Promo Prep (大促前准备)
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## Scope: an orchestration skill
 
@@ -57,6 +70,17 @@ cross-tool points that matter here:
 | [`references/example-and-report.md`](references/example-and-report.md) | A full worked conversation; the `structured_report` JSON shape |
 | [`references/html-report.md`](references/html-report.md) | Optional customer-facing HTML report; read only when a downloadable, shareable or print-ready report is needed |
 | [`references/error-handling.md`](references/error-handling.md) | A write is refused, data is missing, or an answer does not fit the normal flow |
+
+## Not this skill? Go here
+
+| The user asks | Go to |
+|---|---|
+| Event days | `sparkx-promo-monitor` |
+| After the event | `sparkx-promo-reset` |
+| Creating new campaigns for deal ASINs (offer it when a deal ASIN has no active ad) | `sparkx-create-campaign` |
+| Pausing, negatives, budget or bid cuts (not part of prep) | `sparkx-edit-ads` if the user asks |
+| Budget used or left today, which campaigns are capped and since when | `sparkx-query-entity-metadata` -> `references/budget-usage.md` (flat budget fields on `entity=campaign`, no dates; dates only for out-of-budget timing) |
+| A routine weekly report | `sparkx-weekly-ads-report` |
 
 ## Output language
 
@@ -482,9 +506,6 @@ Situation-by-situation handling (a write refused, data missing, an answer that d
 
 ## Not covered
 
-- Event days - use `sparkx-promo-monitor`.
-- After the event - use `sparkx-promo-reset`.
-- Creating new campaigns for deal ASINs - use `sparkx-create-campaign` (offer it when a deal
-  ASIN has no active ad).
-- Pausing, negatives, budget or bid cuts - not part of prep; use `sparkx-edit-ads` if the user asks.
+The routes for questions this skill does not answer are in "Not this skill? Go here" near the top.
+
 - Sponsored Brands / Display creative and DSP planning.

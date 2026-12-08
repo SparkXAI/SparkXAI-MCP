@@ -11,15 +11,28 @@ description: >-
   save_sp_sb_ai_managed_group (edit mode). Not for creating a group (use sparkx-create-ai-group)
   or deleting one (use sparkx-delete-ai-group).
 metadata:
-  version: 1.2.8
+  version: 1.2.9
 ---
 
 # Edit AI Managed Group
 
 Change the configuration of one or more existing managed groups. Read
-[`references/platform-notes.md`](references/platform-notes.md) once first - it covers
+[`references/managed-group-platform-notes.md`](references/managed-group-platform-notes.md) once first - it covers
 auth, the response envelope, generic errors, and the crucial fact that **MCP bypasses
 the platform UI's validation, so you must enforce the front-end-only rules yourself.**
+
+<!-- shared:tool-availability -->
+## If the SparkX AI MCP tools are not in your tool list
+
+The tools come from the connected SparkX AI MCP connector (server key `sparkx-ai-mcp`; a host may show them with a prefix, such as `mcp__sparkx-ai-mcp__get_ads_perf`).
+
+1. If `get_ads_perf` is not in your tool list, search the host's tool index for it **once**. A prefixed name counts as found.
+2. Still missing, or a call reports the tool as not found / not available: **stop**. Do not retry with other spellings or prefixes, and do not repeat the search.
+3. Do not work around it: do not read `mcp.json`, plugin folders or host MCP configuration (files or environment variables), do not write your own HTTP or MCP client, and do not set `Authorization` / Bearer / `MCP-Context` headers yourself. The connector injects the credentials.
+4. Ask the user to disconnect and reconnect the SparkX AI MCP connector in their connector settings, then start a new session. Do not answer from memory, from earlier sessions or with estimates.
+
+If `get_ads_perf` is there but another tool this skill needs is not, the connector works: the token lacks that tool's scope or the feature is switched off. Name the missing capability and continue with what you have.
+<!-- /shared:tool-availability -->
 
 ## Route by ad type
 
@@ -615,7 +628,7 @@ So one sentence can legitimately mix the two id spaces: the group by its own id,
 campaigns by Amazon's. What is never acceptable is presenting the internal `campaignId` as
 "the campaign ID".
 
-Full convention: [`references/platform-notes.md`](references/platform-notes.md) -> "Naming
+Full convention: [`references/managed-group-platform-notes.md`](references/managed-group-platform-notes.md) -> "Naming
 things in your answer".
 
 ## Response & errors
@@ -642,6 +655,6 @@ value as a write value** - look up the correct write value for the exact path yo
 - [`references/coupling-rules.md`](references/coupling-rules.md) - companion-field couplings, the 按表现调预算 / 预算重新分配 scope relationship, and group-total-budget rescale behavior
 - [`references/budget-limits.md`](references/budget-limits.md) - site/account-type budget ranges (front-end rules MCP bypasses)
 - [`references/ai-personality.md`](references/ai-personality.md) - per-action-space AI personality vs the legacy group-level field, the 12 fields and SB's subset, batch `actionSpaceIntensity`, and `get_sp_sb_ai_personality_recommendation`
-- [`references/enum-i18n.md`](references/enum-i18n.md) - 中文 <-> English <-> code
-- [`references/platform-notes.md`](references/platform-notes.md) - shared write-tool behavior (MCP-bypass principle, silent-ignore rule, envelope, errors)
+- [`references/managed-group-enum-i18n.md`](references/managed-group-enum-i18n.md) - 中文 <-> English <-> code
+- [`references/managed-group-platform-notes.md`](references/managed-group-platform-notes.md) - shared write-tool behavior (MCP-bypass principle, silent-ignore rule, envelope, errors)
 - [`references/template-guide.md`](references/template-guide.md) - recommending a system template by campaign purpose: when to offer it, purpose -> template table with reasons, identifying the purpose, what to say, and how to apply it

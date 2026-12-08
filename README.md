@@ -117,7 +117,7 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 |-------|--------------|------|
 | [sparkx-manage-keyword-list](skills/sparkx-manage-keyword-list/) | `get_keyword_list` / `create_keyword_list` / `update_keyword_list` / `delete_keyword_list` | 词库的增删改查，Campaign、广告组和托管组按 id 引用 |
 | [sparkx-manage-sa-labels](skills/sparkx-manage-sa-labels/) | `query_labels` / `query_label_resources` / `save_labels` / `delete_labels` / `manage_label_resources` | 管理活动 / 关键词 / ASIN 的标签：搜索与查看，创建手动 / 规则 / 自动标签，编辑、移动、删除，以及挂载或解除关联。需要 `amazon_sa_label:write` 权限 |
-| [sparkx-query-market-data](skills/sparkx-query-market-data/) | `get_market_search_perf` / `get_peer_benchmark` | 查询账户之外的市场与同行数据：SQP / ABA 搜索词需求、我方份额、ABA Top3，以及品牌同行基准（P25 / P50 / P75）。需要 `sqp:read` 和 `benchmark:read` 两项权限 |
+| [sparkx-query-market-data](skills/sparkx-query-market-data/) | `get_market_search_perf` / `get_aba_search_term_rank` / `get_peer_benchmark` | 查询账户之外的市场与同行数据：SQP / ABA 搜索词需求、我方份额、ABA Top3，以及品牌同行基准（P25 / P50 / P75）。需要 `sqp:read` 和 `benchmark:read` 两项权限 |
 
 **可选（12 个）**——进阶分析与运营场景，装完必装 Skills 后按需添加：
 
