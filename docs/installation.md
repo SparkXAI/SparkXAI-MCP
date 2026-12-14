@@ -1,6 +1,6 @@
 # SparkX AI MCP 安装说明
 
-> **🤖 致 AI Agent：如果你正在替用户执行本文档的配置，"配置 MCP"和"安装 Skills"是一个整体任务。** 完成 MCP 连接验证后，你必须继续安装 8 个必装 Skills（[`skills/`](../skills/) 目录，无需询问用户），然后介绍该目录下标记为可选的 15 个 Skills 并询问用户是否安装。只配置连接不装 Skills 视为任务未完成。
+> **致 AI Agent：** 代用户配置时，分别确认 MCP 连接已验证、适用的必装 Skills 已装齐。两项都完成才算安装完成；必装范围以 [Skills manifest](../skills/manifest.json) 为准。
 
 完整走完 4 步：**选择授权方式 → 连接并验证 MCP → 安装 Skills → 开始使用**。全程约 5 分钟。
 
@@ -10,7 +10,7 @@
 
 ## 第一步 · 选择授权方式
 
-SparkX AI MCP 支持 OAuth 和 MCP Token 两种授权方式。两种方式使用相同的 Server URL 和 MCP Tools。
+SparkX AI MCP 支持 OAuth 和 MCP Token 两种授权方式。两种方式共用一个 Server URL；实际可用的工具和可访问的店铺取决于 SparkX 账号权限及本次授权范围，不保证两种方式看到的工具和店铺完全一样。
 
 ### 方式 A · OAuth
 
@@ -40,27 +40,18 @@ SparkX AI MCP 支持 OAuth 和 MCP Token 两种授权方式。两种方式使用
 在能让 AI 自己动手配置的客户端（WorkBuddy、Claude、ChatGPT Codex、Cherry Studio、扣子 Coze 等）里，直接把下面这段发给它：
 
 ```text
-请阅读以下 GitHub 仓库，并按说明配置 SparkX AI MCP 和安装 Skills：
-https://github.com/SparkXAI/SparkXAI-MCP
-
-SparkX AI MCP 支持 OAuth 和 MCP Token 两种授权方式。
-请先检查当前客户端支持哪些授权方式，简要说明两种方式分别适合哪些场景，并让我确认使用哪一种方式后再开始授权。
-如果选择 OAuth，需要授权时请打开登录页面让我完成授权。
-使用 OAuth 时，请遵循 MCP Authorization 规范；发送任何 OAuth 请求前，先校验 discovery 得到的端点和全部必填字段，不要省略或猜测协议参数。
-
-配置完成后，请调用 get_user_authorized_context 验证连接。
+请按安装指南，在当前客户端配置 SparkX AI MCP 并安装 manifest 中适用的必装 Skills：
+https://github.com/SparkXAI/SparkXAI-MCP/blob/main/docs/installation.md
+沿用我指定的授权方式；未指定时，说明支持的方式并让我选择。使用 OAuth 时，由我本人授权。
+完成后调用 SparkX 的 get_user_authorized_context 验证；无法代办时，说明卡在哪一步。
 ```
 
-> **🤖 致 AI Agent：** 执行上述配置时，请根据你所在客户端的实际配置方式，将 MCP 配置写入正确的配置文件。注意区分不同客户端使用的配置文件名称（如 `mcp.json`、`.mcp.json`、`mcp_config.json`、`config.toml`、`config.yaml` 等），不要混淆。
+**给负责安装的助手：**
 
-助手会根据你确认的授权方式配置 MCP、完成授权、验证连接并安装必装 Skills。返回已授权的店铺列表即表示连接成功。
-
-- **WorkBuddy**：在对话中直接发送上面的配置提示词。
-- **Claude**：打开 Claude → 切到 **Code 标签页** → 粘贴上面这段。
-- **ChatGPT Codex**：直接把这段发给 Codex（它会写进 `~/.codex/config.toml`）。
-- **Cherry Studio / 扣子 Coze**：在对话里发给对应智能体即可。
-
-若客户端不支持让 AI 代配，按下方「手动配置」在设置里添加。
+1. **先确认能做什么。** 检查当前客户端及会话支持的安装和授权方式。用户已指定 OAuth 或 MCP Token 时沿用；未指定时，简要说明本客户端支持的方式和各自适用场景，等用户选择后再开始授权。指定方式不可用时，说明原因，不要擅自切换。
+2. **按授权方式选安装路线。** 只有插件与所选授权方式兼容，且当前会话能安装时，才用 Plugin 路线。本仓库当前插件使用 MCP Token；选 OAuth 时走下方 OAuth 配置。无法操作 Marketplace 时，先检查是否可以通过客户端设置、配置文件或受支持的命令手动添加 MCP。两条路线都不能代办时，完成其他可做的步骤，并告诉用户具体要在哪个界面做哪一步。
+3. **由用户完成 OAuth 授权。** 使用客户端内置的授权流程；需要构造或检查请求时，遵循下方 [OAuth 请求前检查](#oauth)，不要猜测参数。打开页面前告知用户，由用户本人登录、核对授权范围并确认。
+4. **验收连接和 Skills。** 调用当前 SparkX 连接的 [`get_user_authorized_context`](#验证连接)，核对授权的店铺。再按 [Skills 安装说明](#第三步--安装-skills) 确认适用的必装 Skills 已完整安装；插件已经装齐的不要重复安装。若客户端需要新会话才能加载工具，说明哪些步骤已完成、哪些还没验证。
 
 ### 方式二 · Plugin 安装
 
@@ -111,7 +102,7 @@ Plugin 会同时安装 MCP server 和全部 23 个 Skills。当前 Plugin 配置
 
 ### 方式三 · 手动配置
 
-> ⚠️ **配置完成 ≠ 安装完成**：添加 MCP server 后，务必继续 [第三步 · 安装 Skills](#第三步--安装-skills)。必装的 8 个 Skills 直接决定查询准确率和受支持写操作的执行质量。
+> ⚠️ **配置完成 ≠ 安装完成**：添加 MCP server 后，务必继续 [第三步 · 安装 Skills](#第三步--安装-skills)，按 manifest 安装适用的必装 Skills。
 
 > **🤖 致 AI Agent：** 以下列出多种客户端的配置示例，每种客户端的配置文件名称和格式各不相同。请根据用户实际使用的客户端，选择对应的配置方式写入正确的文件，不要混淆不同客户端的配置文件。
 
@@ -143,12 +134,20 @@ claude mcp add --transport http sparkx-ai-mcp https://mcp.sparkx.cn/mcp
 
 ##### ChatGPT Codex
 
-```bash
-codex mcp add sparkx-ai-mcp --url https://mcp.sparkx.cn/mcp
-codex mcp login sparkx-ai-mcp
+将以下配置合并到 `~/.codex/config.toml`；如果已有同名配置，更新该节并保留其他配置。OAuth 路线不设置 Bearer Token：
+
+```toml
+[mcp_servers.sparkx-ai-mcp]
+url = "https://mcp.sparkx.cn/mcp"
 ```
 
-第二条命令会打开 SparkX 登录授权页面。完成授权后返回 Codex。
+把添加配置和启动授权分开。不要把 `codex mcp add` 当成只写配置的命令，一些版本可能立即启动授权。授权时使用当前客户端的 OAuth 流程。若使用的 Codex CLI 支持 `--no-browser`，可先生成授权链接，检查后再打开：
+
+```bash
+codex mcp login sparkx-ai-mcp --no-browser
+```
+
+不要混用桌面端与独立 CLI 的配置或授权状态。检查生成的链接符合上方 OAuth 要求，且只有一个值为 `https://mcp.sparkx.cn/mcp` 的 `resource`。链接不符合要求时不要打开或手动改写；通过检查后，保持同一次登录流程，由用户在浏览器中完成授权，再返回 Codex 验证。
 
 ##### 其他支持 OAuth 的 MCP 客户端
 
@@ -270,13 +269,15 @@ $env:SPARKX_AI_TOKEN = "<你的token>"
 
 ### 验证连接
 
-完成 OAuth 或 MCP Token 配置后，让助手调用 `get_user_authorized_context`：
+完成 OAuth 或 MCP Token 配置后，让助手调用 **SparkX AI MCP** 的 `get_user_authorized_context`。本地有配置或插件显示已安装，不代表连接已验证。当前会话还看不到工具时，按客户端要求重新加载或新建会话后再验证：
 
 | 结果 | 含义 |
 |------|------|
-| 返回你的 userId 和授权的 profileIds | ✅ 配置成功 |
+| 返回你的 userId 和已授权的店铺列表 | ✅ 连接已验证，核对是否包含要使用的店铺 |
+| 返回的授权店铺列表为空 | 连接已响应，但没有验证到可用店铺；检查授权范围 |
 | 客户端提示登录或授权 | OAuth 尚未完成，按提示打开页面授权 |
-| 返回 401 | OAuth 已失效或被撤销，或 MCP Token 错误、过期、被禁用或缺少权限 |
+| 返回 401 | 凭证缺失或无效。检查 OAuth 授权是否失效，或 MCP Token 是否错误、过期或被禁用 |
+| 返回 403 | 请求被拒绝。根据错误信息检查本次授权是否缺少所需权限，以及账号是否有权访问目标店铺或功能 |
 | 超时 | 检查网络 |
 
 ---
@@ -285,7 +286,9 @@ $env:SPARKX_AI_TOKEN = "<你的token>"
 
 Skills 在本仓库 [`skills/`](../skills/) 目录，分两类：
 
-> **致 AI Agent：** 安装或更新前，读取 [`skills/manifest.json`](../skills/manifest.json)，并与本地同名 Skill 的 `SKILL.md` `metadata.version` 比较。本地版本更低时，列出需要更新的 Skill 并提醒用户；正常查询期间不要重复检查。
+如果你在 SparkX AI Skill Hub 中查找，请使用 [README 对照表](../README.md#skills)中的「SparkX AI Skill Hub 官方名称」。下面的 `sparkx-*` 是 GitHub 安装标识，与 Hub 展示名称一一对应。
+
+> **致 AI Agent：** 安装或更新前，读取 [`skills/manifest.json`](../skills/manifest.json)，安装适用范围内标为 `required: true` 的 Skills；如果 manifest 按 `toolFamily` 分类，只安装用户所需工具族的必装项。已完整安装的不用重复安装，可选项仅在用户确认后安装。通过 `SKILL.md` 的 `metadata.version` 核对版本；低于 manifest 时提示更新，缺失或无法读取时不要报告已装齐，也不要仅凭版本相同认定文件完整。正常查询期间不要重复检查。
 
 从仓库检出或 ZIP 安装时，**递归复制整个 Skill 目录**，不要只下载 `SKILL.md`。安装后对照源目录验证所有文件，包括 `references/` 和确实随该 Skill 发布的 `scripts/`。新版无脚本的这两个 Skill 必须分别包含 `sparkx-sqp-insight/references/data-sources.md` 和 `sparkx-category-scorecard/references/data-contract.md`。升级时整目录替换，不把旧脚本或说明留在生效目录；缺文件就报安装不完整并重新安装。MCP 连通不代表 Skill 已装完整。
 
@@ -304,7 +307,7 @@ Skills 在本仓库 [`skills/`](../skills/) 目录，分两类：
 
 - `sparkx-manage-keyword-list` — 词库的增删改查，Campaign、广告组和托管组按 id 引用（`amazon_sa_keywords_list:write`）
 - `sparkx-manage-sa-labels` — 活动 / 关键词 / ASIN 的标签：搜索查看、创建、编辑、移动、删除、挂载与解除关联（`amazon_sa_label:write`）
-- `sparkx-query-market-data` — SQP / ABA 搜索词需求与品牌同行基准（`sqp:read` 和 `benchmark:read` 两项独立权限）
+- `sparkx-query-market-data` — 按工具分别授权：市场搜索表现需 `sqp:read`，ABA 排名需 `amazon_sa_performance_data:read`，品牌同行基准需 `benchmark:read`。缺一项不影响已获授权的其他查询。
 
 **可选（12 个）**——进阶分析与运营场景，装完必装的再按需添加（位于 [`skills/`](../skills/)）：
 
@@ -323,7 +326,7 @@ Skills 在本仓库 [`skills/`](../skills/) 目录，分两类：
 
 按你的助手选安装方式：
 
-- **能让 AI 自己动手的助手**（Claude Code、ChatGPT Codex、Cursor 等）：把 Skill 目录发给它，说一句"帮我把 8 个必装 Skill 装上"，可选 Skills 按需加装。
+- **能让 AI 自己动手的助手**（Claude Code、ChatGPT Codex、Cursor 等）：让助手按 manifest 安装缺少的必装 Skills；可选 Skills 按需加装。
 - **聊天 / 界面类助手**（Claude 网页版或桌面 App、Cherry Studio、扣子 Coze 等）：在各自设置里手动添加（以 Claude 为例：设置 → Skills → 上传，逐个添加）。
 
 ---
@@ -352,10 +355,13 @@ Skills 在本仓库 [`skills/`](../skills/) 目录，分两类：
 ## 常见问题
 
 **Q：返回 401 Unauthorized？**
-先确认使用的授权方式。OAuth 用户请重新登录授权，并确认授权未被撤销；MCP Token 用户请检查 Token 是否过期、复制完整、未被禁用且具备所需权限。旧版 OpenClaw 用户请先升级客户端。
+先确认客户端已发送有效凭证。OAuth 用户请检查授权是否失效或被撤销；MCP Token 用户请检查 Token 是否配置正确、复制完整、未过期或被禁用。旧版 OpenClaw 用户请先升级客户端。
+
+**Q：返回 403 Forbidden？**
+先看错误信息。如果明确缺少某项授权权限，再为 OAuth 连接或 MCP Token 补授权；如果是账号无权访问目标店铺或功能，应检查 SparkX 账号权限，重新登录不会扩大账号权限。
 
 **Q：能查多久以前的数据？**
-效果数据和操作日志约可回溯最近 15 个月。效果数据默认到天；广告活动维度还支持小时级（AMS）数据，另有关键词×广告位的小时级视图，这两种小时级查询的日期跨度上限为 7 天。
+广告效果和操作日志的查询起始日期最早可到 15 个月前。日级广告效果和操作日志单次最多查 90 个自然日；查更长范围需分段。广告活动的小时级（AMS）效果支持 SP、SB、SD，关键词×广告位的小时级视图仅支持 SP；这两类小时级查询单次最多查 7 个自然日。
 
 **Q：数据是实时的吗？**
 与 SparkX AI 平台数据更新节奏一致，非秒级实时。
@@ -364,7 +370,9 @@ Skills 在本仓库 [`skills/`](../skills/) 目录，分两类：
 取决于你的 SparkX 账号权限及本次 OAuth 或 MCP Token 的授权范围，最终可见范围不会超过账号本身的权限。
 
 **Q：这一版支持哪些写操作？**
-v1.4.3 支持创建、编辑和删除 AI 托管组，创建 SP、SB 或 SD Campaign 及广告组合，管理词库与标签，以及修改 Campaign 预算、状态、SP 竞价策略、广告位加价和 AMC 受众加价；也支持管理关键词和 Target 的状态与竞价、推广商品及支持的否定投放。写操作会直接修改线上配置并生效，执行前必须核对 Profile 和对象，在要求确认的操作中确认具体变更，并在执行后回查。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
+支持创建、编辑和删除 AI 托管组，创建 SP、SB 或 SD Campaign 及广告组合，管理词库与标签，以及修改 Campaign 预算、状态、SP 竞价策略、广告位加价和 AMC 受众加价；也支持管理关键词和 Target 的状态与竞价、推广商品及支持的否定投放。写操作会直接修改线上配置并生效，执行前必须核对 Profile 和对象，在要求确认的操作中确认具体变更，并在执行后回查。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
 
 **Q：托管组管理有哪些暂不支持的设置？**
-词库相关设置暂不支持。托管组排期已支持读写（仅 SP/SB，SD 无排期工具）；现有模板可以读取，并可用于创建或编辑托管组，但可复用模板本身仍只能在平台里创建和编辑。RBA 规则配置现在可以读取（含条件、动作、周期与分时矩阵），但不能通过 MCP 修改；允许将行动空间从 RBA 切换为 AI，仍不支持从 AI 切换为 RBA。
+创建或编辑 SP/SB 托管组时，可以按 ID 引用已有词库，用于品牌词、竞品词、定向收割排除和否定定向排除；两项排除的名单类型只读。
+
+托管组排期仅支持 SP/SB 读写，SD 无排期工具。现有模板可以读取并用于创建或编辑托管组，但可复用模板本身仍需在平台创建和编辑。RBA 规则配置可读（含条件、动作、周期与分时矩阵）、不可改；行动空间支持从 RBA 切换为 AI，不支持从 AI 切换为 RBA。

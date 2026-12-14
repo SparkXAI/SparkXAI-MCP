@@ -2,7 +2,7 @@
 
 把 SparkX AI 的广告能力接进你自己的 AI Agent（WorkBuddy、Claude、ChatGPT 等），数据从此融入你的工作流——大白话查数据、做分析、算真账，还能和你自己的成本、利润、目标放在一起算。完成授权后，无需反复登录平台、导出表格或在系统之间来回切换。
 
-当前版本 v1.4.2 支持数据查询、AI 托管组管理、SP/SB/SD Campaign 与广告组创建、广告组合创建、词库与标签管理，以及 Amazon Sponsored Ads 广告实体编辑。可创建包含广告组、推广商品、投放与广告位设置的 SP、SB 或 SD Campaign，也可在已有任意类型的 Campaign 下新建广告组，并可创建广告组合；可修改 Campaign 预算、状态和 SP 竞价策略，调整广告组合归属、组合预算与起止日期、广告组状态，并管理关键词与 Target 的状态和竞价，以及推广商品和否定投放。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
+SparkX AI MCP 支持数据查询、AI 托管组管理、SP/SB/SD Campaign 与广告组创建、广告组合创建、词库与标签管理，以及 Amazon Sponsored Ads 广告实体编辑。可创建包含广告组、推广商品、投放与广告位设置的 SP、SB 或 SD Campaign，也可在已有任意类型的 Campaign 下新建广告组，并可创建广告组合；可修改 Campaign 预算、状态和 SP 竞价策略，调整广告组合归属、组合预算与起止日期、广告组状态，并管理关键词与 Target 的状态和竞价，以及推广商品和否定投放。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
 
 ---
 
@@ -61,36 +61,13 @@
 在支持 AI 自主配置的客户端（WorkBuddy、Claude、ChatGPT Codex、Cherry Studio 等）里直接发送：
 
 ```text
-请阅读以下 GitHub 仓库，并按说明配置 SparkX AI MCP 和安装 Skills：
-https://github.com/SparkXAI/SparkXAI-MCP
-
-SparkX AI MCP 支持 OAuth 和 MCP Token 两种授权方式。
-请先检查当前客户端支持哪些授权方式，简要说明两种方式分别适合哪些场景，并让我确认使用哪一种方式后再开始授权。
-如果选择 OAuth，需要授权时请打开登录页面让我完成授权。
-使用 OAuth 时，请遵循 MCP Authorization 规范；发送任何 OAuth 请求前，先校验 discovery 得到的端点和全部必填字段，不要省略或猜测协议参数。
-
-配置完成后，请调用 get_user_authorized_context 验证连接。
+请按安装指南，在当前客户端配置 SparkX AI MCP 并安装 manifest 中适用的必装 Skills：
+https://github.com/SparkXAI/SparkXAI-MCP/blob/main/docs/installation.md
+沿用我指定的授权方式；未指定时，说明支持的方式并让我选择。使用 OAuth 时，由我本人授权。
+完成后调用 SparkX 的 get_user_authorized_context 验证；无法代办时，说明卡在哪一步。
 ```
 
-<details>
-<summary><strong>AI Agent 配置要求</strong></summary>
-
-连接 MCP Server 只是第一步，必须继续完成以下全部操作：
-
-1. 添加 MCP Server（`https://mcp.sparkx.cn/mcp`，Streamable HTTP）。先检查客户端支持的授权方式，说明 OAuth 与 MCP Token 的适用场景，并让用户确认后再配置。若选择 OAuth，必须遵循 MCP Authorization 规范，在发送任何 OAuth 请求前校验 discovery 元数据、请求端点和全部必填字段，不得省略或猜测协议参数。
-2. 调用 `get_user_authorized_context` 验证，返回店铺列表即为成功。
-3. 读取 `skills/manifest.json`，将已安装 Skill 的本地 `SKILL.md` frontmatter 中的 `metadata.version` 与 manifest 中同名 Skill 的版本比较。本地版本较低时列出并提醒用户更新；版本相同、未安装或无法读取时不要误报。
-   安装或更新 Skill 时，递归复制并核对整个目录及其所有子文件。仅有版本匹配的 SKILL.md，不代表安装完整。
-4. 直接安装 8 个必装 Skills：3 个查询 Skills，以及 `sparkx-create-ai-group`、`sparkx-edit-ai-group`、`sparkx-delete-ai-group`、`sparkx-edit-ads`、`sparkx-create-campaign`，无需再次询问用户。
-5. 介绍 15 个可选 Skills——3 个专项工具 Skill（词库、SA 标签、市场数据，各自有独立权限）和 12 个分析与运营场景 Skill——仅安装用户确认需要的项目。
-
-根据当前客户端的实际配置方式写入正确文件。不同客户端可能使用 `mcp.json`、`.mcp.json`、`mcp_config.json`、`config.toml` 或 `config.yaml`，不要混淆。
-
-机器可读的 Skills 清单：`https://raw.githubusercontent.com/SparkXAI/SparkXAI-MCP/main/skills/manifest.json`。仅完成连接和验证，仍属于配置未完成。
-
-</details>
-
-返回你授权的店铺列表即为连接成功。各客户端手动配置、验证与故障排查见 **[安装说明 →](docs/installation.md)**
+如何选择安装路线、验证连接和确认 Skills 已装齐，见 **[安装说明 →](docs/installation.md#方式一--一句话配置推荐)**。
 
 ---
 
@@ -98,43 +75,45 @@ SparkX AI MCP 支持 OAuth 和 MCP Token 两种授权方式。
 
 MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得好不好"。官方 Skills 分两类——必装，以及可选（专项工具 Skill 加分析场景 Skill）：
 
+从 SparkX AI Skill Hub 查找时，请使用第一列的官方名称；从 GitHub 安装时，使用对应的 `sparkx-*` 标识。
+
 **必装（8 个）**——基础查询、托管组管理、SP Campaign 创建和广告实体编辑能力：
 
-| Skill | 对应 MCP Tool | 用途 |
-|-------|--------------|------|
-| [sparkx-query-ads-performance](skills/sparkx-query-ads-performance/) | `get_ads_perf` | 查询广告效果指标：花费、ACOS、ROAS、趋势、排名、同环比，以及小时级（AMS）与关键词×广告位 |
-| [sparkx-query-entity-metadata](skills/sparkx-query-entity-metadata/) | `get_entity_metadata` | 查询实体配置：广告活动 / 广告组 / 投放 / ASIN / 托管组的名称、状态、设置，以及托管组排期与规则模式的规则配置 |
-| [sparkx-query-operation-log](skills/sparkx-query-operation-log/) | `get_operation_log` | 查询操作日志：人工与 AI 的调价、调预算、启停记录 |
-| [sparkx-create-ai-group](skills/sparkx-create-ai-group/) | `create_sd_ai_managed_group` / `save_sp_sb_ai_managed_group` / `save_sp_sb_ai_group_schedule` / `get_ai_group_template` | 创建 SP、SB 或 SD AI 托管组，可套用平台模板，并可继续设置 SP/SB 排期 |
-| [sparkx-edit-ai-group](skills/sparkx-edit-ai-group/) | `edit_sd_ai_managed_group` / `save_sp_sb_ai_managed_group` / `save_sp_sb_ai_group_schedule` / `get_ai_group_template` | 编辑单个或批量 AI 托管组，套用模板，维护 SP/SB 排期 |
-| [sparkx-delete-ai-group](skills/sparkx-delete-ai-group/) | `delete_ai_managed_group` | 删除托管组，并释放或迁移其中的 Campaign |
-| [sparkx-edit-ads](skills/sparkx-edit-ads/) | `batch_update_ads` | 编辑线上 Campaign 设置、关键词和 Target 竞价/状态、推广商品及否定投放；受保护操作需要明确的两阶段确认 |
-| [sparkx-create-campaign](skills/sparkx-create-campaign/) | `create_sp_sb_campaign` / `create_sd_campaign` / `create_sp_ad_group` / `create_sb_ad_group` / `create_sd_ad_group` / `create_portfolio` | 创建 SP、SB 或 SD Campaign，包括广告组、推广商品、自动/关键词/商品投放、否定投放、广告位和可选 AMC 受众设置；向已有任意类型 Campaign 新增广告组；创建广告组合 |
+| SparkX AI Skill Hub 官方名称 | GitHub Skill 标识 | 对应 MCP Tool | 用途 |
+|-----------------------------|-------------------|--------------|------|
+| Amazon SA广告数据查询工具 | [sparkx-query-ads-performance](skills/sparkx-query-ads-performance/) | `get_ads_perf` | 查询广告效果指标：花费、ACOS、ROAS、趋势、排名、同环比，以及小时级（AMS）与关键词×广告位 |
+| Amazon SA广告配置查询工具 | [sparkx-query-entity-metadata](skills/sparkx-query-entity-metadata/) | `get_entity_metadata` | 查询实体配置：广告活动 / 广告组 / 投放 / ASIN / 托管组的名称、状态、设置，以及托管组排期与规则模式的规则配置 |
+| Amazon SA广告操作日志查询 | [sparkx-query-operation-log](skills/sparkx-query-operation-log/) | `get_operation_log` | 查询操作日志：人工与 AI 的调价、调预算、启停记录 |
+| Amazon SA托管组创建工具 | [sparkx-create-ai-group](skills/sparkx-create-ai-group/) | `create_sd_ai_managed_group` / `save_sp_sb_ai_managed_group` / `save_sp_sb_ai_group_schedule` / `get_ai_group_template` | 创建 SP、SB 或 SD AI 托管组，可套用平台模板，并可继续设置 SP/SB 排期 |
+| Amazon SA托管组编辑工具 | [sparkx-edit-ai-group](skills/sparkx-edit-ai-group/) | `edit_sd_ai_managed_group` / `save_sp_sb_ai_managed_group` / `save_sp_sb_ai_group_schedule` / `get_ai_group_template` | 编辑单个或批量 AI 托管组，套用模板，维护 SP/SB 排期 |
+| Amazon SA托管组删除工具 | [sparkx-delete-ai-group](skills/sparkx-delete-ai-group/) | `delete_ai_managed_group` | 删除托管组，并释放或迁移其中的 Campaign |
+| Amazon SA广告编辑工具 | [sparkx-edit-ads](skills/sparkx-edit-ads/) | `batch_update_ads` | 编辑线上 Campaign 设置、关键词和 Target 竞价/状态、推广商品及否定投放；受保护操作需要明确的两阶段确认 |
+| Amazon SA广告活动创建 | [sparkx-create-campaign](skills/sparkx-create-campaign/) | `create_sp_sb_campaign` / `create_sd_campaign` / `create_sp_ad_group` / `create_sb_ad_group` / `create_sd_ad_group` / `create_portfolio` | 创建 SP、SB 或 SD Campaign，包括广告组、推广商品、自动/关键词/商品投放、否定投放、广告位和可选 AMC 受众设置；向已有任意类型 Campaign 新增广告组；创建广告组合 |
 
 **可选工具 Skills（3 个）**——额外的 MCP 工具，各自有独立权限，按账号已开通的加装：
 
-| Skill | 对应 MCP Tool | 用途 |
-|-------|--------------|------|
-| [sparkx-manage-keyword-list](skills/sparkx-manage-keyword-list/) | `get_keyword_list` / `create_keyword_list` / `update_keyword_list` / `delete_keyword_list` | 词库的增删改查，Campaign、广告组和托管组按 id 引用 |
-| [sparkx-manage-sa-labels](skills/sparkx-manage-sa-labels/) | `query_labels` / `query_label_resources` / `save_labels` / `delete_labels` / `manage_label_resources` | 管理活动 / 关键词 / ASIN 的标签：搜索与查看，创建手动 / 规则 / 自动标签，编辑、移动、删除，以及挂载或解除关联。需要 `amazon_sa_label:write` 权限 |
-| [sparkx-query-market-data](skills/sparkx-query-market-data/) | `get_market_search_perf` / `get_aba_search_term_rank` / `get_peer_benchmark` | 查询账户之外的市场与同行数据：SQP / ABA 搜索词需求、我方份额、ABA Top3，以及品牌同行基准（P25 / P50 / P75）。需要 `sqp:read` 和 `benchmark:read` 两项权限 |
+| SparkX AI Skill Hub 官方名称 | GitHub Skill 标识 | 对应 MCP Tool | 用途 |
+|-----------------------------|-------------------|--------------|------|
+| Amazon SA词库管理 | [sparkx-manage-keyword-list](skills/sparkx-manage-keyword-list/) | `get_keyword_list` / `create_keyword_list` / `update_keyword_list` / `delete_keyword_list` | 词库的增删改查，Campaign、广告组和托管组按 id 引用 |
+| Amazon SA 标签管理 | [sparkx-manage-sa-labels](skills/sparkx-manage-sa-labels/) | `query_labels` / `query_label_resources` / `save_labels` / `delete_labels` / `manage_label_resources` | 管理活动 / 关键词 / ASIN 的标签：搜索与查看，创建手动 / 规则 / 自动标签，编辑、移动、删除，以及挂载或解除关联。需要 `amazon_sa_label:write` 权限 |
+| 市场与同行数据查询 | [sparkx-query-market-data](skills/sparkx-query-market-data/) | `get_market_search_perf` / `get_aba_search_term_rank` / `get_peer_benchmark` | 按工具分别授权：市场搜索表现需 `sqp:read`，ABA 排名需 `amazon_sa_performance_data:read`，品牌同行基准需 `benchmark:read`。缺一项不影响已获授权的其他查询 |
 
 **可选（12 个）**——进阶分析与运营场景，装完必装 Skills 后按需添加：
 
-| Skill | 用途 |
-|-------|------|
-| [sparkx-weekly-ads-report](skills/sparkx-weekly-ads-report/) | 广告周报：KPI 环比、7 天趋势、异常摘要、Top 变化榜、下周行动建议 |
-| [sparkx-monthly-ads-report](skills/sparkx-monthly-ads-report/) | 广告月报：全月 KPI（环比 + 同比）、结构拆解、商品与关键词分析 |
-| [sparkx-ads-structure-analysis](skills/sparkx-ads-structure-analysis/) | 广告结构分析：按广告类型 / 站点 / 组合 / 工作日 / 小时及 Campaign 体量分层等维度定位结构错配 |
-| [sparkx-product-diagnosis](skills/sparkx-product-diagnosis/) | 商品诊断：ASIN 健康度分层、变体对比、去留优化建议 |
-| [sparkx-search-term-diagnosis](skills/sparkx-search-term-diagnosis/) | 搜索词诊断：按固定规则分类搜索词，并结合店铺门槛输出花费分布、否词候选、扶正候选和精准词碎片 |
-| [sparkx-asin-deep-dive](skills/sparkx-asin-deep-dive/) | ASIN 深度诊断：针对单个 ASIN 或父 ASIN，看流量从哪来、有多集中，广告怎么搭的，哪个变体该拿预算，库存会不会拖停投放，以及 ACOS 被什么机制推高——每个数字都标明支撑它的证据级别 |
-| [sparkx-category-scorecard](skills/sparkx-category-scorecard/) | 检查指定类目或已确认 ASIN 的广告表现与匹配的品牌同行区间；仅用 MCP，只读 |
-| [sparkx-sqp-insight](skills/sparkx-sqp-insight/) | 定向诊断搜索词或 ASIN 的 SQP、ABA 和市场差异；仅用 MCP，只读 |
-| [sparkx-promo-prep](skills/sparkx-promo-prep/) | 大促前准备：检查库存、预算与投放阻塞，按大促预算制定方案，为不同角色的托管组设置匹配排期，并在确认后调整预算、竞价和广告位 |
-| [sparkx-promo-monitor](skills/sparkx-promo-monitor/) | 大促中盯盘：对比小时投放节奏，识别预算、效率和库存风险，给出小步调整建议并在确认后执行 |
-| [sparkx-promo-reset](skills/sparkx-promo-reset/) | 大促调整复位：找回大促期间的人为修改与大促前配置，可全部复位或按大促后表现分阶段回落，并在执行前预览、执行后回读 |
-| [sparkx-ai-managed-audit](skills/sparkx-ai-managed-audit/) | AI 托管组诊断：按可配置的成功标准给托管活动确定性评级，挑出差级活动，按托管组给出拆组 / 目标 / 人格 / 行动空间的调整建议 |
+| SparkX AI Skill Hub 官方名称 | GitHub Skill 标识 | 用途 |
+|-----------------------------|-------------------|------|
+| 广告数据周报 | [sparkx-weekly-ads-report](skills/sparkx-weekly-ads-report/) | 广告周报：KPI 环比、7 天趋势、异常摘要、Top 变化榜、下周行动建议 |
+| 广告数据月报 | [sparkx-monthly-ads-report](skills/sparkx-monthly-ads-report/) | 广告月报：全月 KPI（环比 + 同比）、结构拆解、商品与关键词分析 |
+| 广告结构分析 | [sparkx-ads-structure-analysis](skills/sparkx-ads-structure-analysis/) | 广告结构分析：按广告类型 / 站点 / 组合 / 工作日 / 小时及 Campaign 体量分层等维度定位结构错配 |
+| 商品诊断 | [sparkx-product-diagnosis](skills/sparkx-product-diagnosis/) | 商品诊断：ASIN 健康度分层、变体对比、去留优化建议 |
+| 搜索词流量诊断 | [sparkx-search-term-diagnosis](skills/sparkx-search-term-diagnosis/) | 搜索词诊断：按固定规则分类搜索词，并结合店铺门槛输出花费分布、否词候选、扶正候选和精准词碎片 |
+| ASIN 深度诊断 | [sparkx-asin-deep-dive](skills/sparkx-asin-deep-dive/) | ASIN 深度诊断：针对单个 ASIN 或父 ASIN，看流量从哪来、有多集中，广告怎么搭的，哪个变体该拿预算，库存会不会拖停投放，以及 ACOS 被什么机制推高——每个数字都标明支撑它的证据级别 |
+| 类目记分卡 | [sparkx-category-scorecard](skills/sparkx-category-scorecard/) | 检查指定类目或已确认 ASIN 的广告表现与匹配的品牌同行区间；仅用 MCP，只读 |
+| SQP 洞察 | [sparkx-sqp-insight](skills/sparkx-sqp-insight/) | 定向诊断搜索词或 ASIN 的 SQP、ABA 和市场差异；仅用 MCP，只读 |
+| 大促前准备 | [sparkx-promo-prep](skills/sparkx-promo-prep/) | 大促前准备：检查库存、预算与投放阻塞，按大促预算制定方案，为不同角色的托管组设置匹配排期，并在确认后调整预算、竞价和广告位 |
+| 大促中盯盘 | [sparkx-promo-monitor](skills/sparkx-promo-monitor/) | 大促中盯盘：对比小时投放节奏，识别预算、效率和库存风险，给出小步调整建议并在确认后执行 |
+| 大促调整复位 | [sparkx-promo-reset](skills/sparkx-promo-reset/) | 大促调整复位：找回大促期间的人为修改与大促前配置，可全部复位或按大促后表现分阶段回落，并在执行前预览、执行后回读 |
+| AI 托管组诊断 | [sparkx-ai-managed-audit](skills/sparkx-ai-managed-audit/) | AI 托管组诊断：按可配置的成功标准给托管活动确定性评级，挑出差级活动，按托管组给出拆组 / 目标 / 人格 / 行动空间的调整建议 |
 
 **安装方式**（任选其一）：
 
@@ -166,8 +145,9 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 
 - **写操作直接生效**：托管组和广告实体写操作会直接修改线上配置。只应向可信用户授予写入或删除权限；执行前必须核对 Profile、对象和变更内容，在要求确认的操作中取得明确确认，执行后必须回查。
 - **写入范围**：当前支持 AI 托管组管理、SP/SB/SD Campaign 与广告组合创建，以及部分广告实体编辑。可创建 SP、SB 或 SD Campaign 及广告组合，并修改 Campaign 预算、状态、SP 竞价策略、广告位加价和 AMC 受众加价，包括通过状态更新归档 Campaign；暂不支持使用独立删除操作。
-- **暂不支持**：词库相关设置；可复用模板本身的创建与编辑；RBA 规则配置的修改（**可以读取**）。现有模板可以读取，并可用于创建或编辑托管组。托管组排期已支持读写，但仅限 SP/SB。行动空间允许从 RBA 切换为 AI，但不支持从 AI 切换为 RBA。
-- **范围**：你能查的店铺，与你的 SparkX 账号（主 / 子账号）权限一致。
+- **托管组词库设置**：创建或编辑 SP/SB 托管组时，可按 ID 引用已有词库，用于品牌词、竞品词、定向收割排除和否定定向排除；两项排除的名单类型只读。
+- **其他限制**：托管组排期仅支持 SP/SB 读写。现有模板可以读取并用于创建或编辑托管组，可复用模板本身仍需在平台创建和编辑。RBA 规则配置可读、不可改；行动空间支持从 RBA 切换为 AI，不支持反向切换。
+- **范围**：OAuth 和 MCP Token 共用一个服务地址。实际可用的工具和可访问的店铺取决于 SparkX 账号权限及本次授权范围，可能少于账号本身可访问的范围。
 - **历史回溯**：约可查最近 15 个月。
 - **非秒级实时**：与 SparkX AI 平台数据更新节奏一致；效果数据默认按天，受支持的 AMS 场景可按小时查询。
 
