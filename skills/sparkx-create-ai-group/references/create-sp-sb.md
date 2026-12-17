@@ -79,9 +79,6 @@ SP-only `aiActionSettings` fields (complete list as enforced):
 | Group | Fields |
 |---|---|
 | B2B bidding | `bidAmazonBusinessStatus`, `btbRangeStatus`, `btbMin`, `btbMax` |
-| Bid dayparting | `bidDaypartStatus` |
-| Strict ACOS | `bidPerformanceStrictAcosStatus` |
-| Placement bidding | `bidAdPlaceStatus`, `bidAdPlaceRangeStatus`, `tosMin`, `tosMax`, `pdpMin`, `pdpMax`, `rosMin`, `rosMax` |
 | Struct optimization | `structPauseProductStatus`, `structPauseCampaignStatus` |
 
 Sending `0` (or `null` for the numeric ones) is accepted - only an *enabled* value trips the
@@ -98,8 +95,8 @@ When the user is on SB and asks for one of these, tell them it isn't available f
 Sponsored Brands rather than sending it and letting the whole call fail. The full "which capability is
 supported (AI / Rule / none) per SP / SB / SD" matrix is in
 [`action-space-matrix.md`](action-space-matrix.md) - check it before enabling any
-action-space switch (notably: **SB's BidDaypart has no AI mode**, and
-`budgetRedistribute` / `bidAmazonBusiness` are `noRule` - never attach Rule configs).
+action-space switch (notably: `budgetRedistribute` / `bidAmazonBusiness` are `noRule` -
+never attach Rule configs).
 
 ## Example - create a basic SP group
 

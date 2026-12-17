@@ -9,7 +9,7 @@ description: >-
   or "get my ads ready for Black Friday". Use sparkx-promo-monitor during the event and
   sparkx-promo-reset afterwards; use the edit skills for ordinary changes unrelated to a promo.
 metadata:
-  version: 1.0.2
+  version: 1.1.0
 ---
 
 # Promo Prep (大促前准备)
@@ -70,6 +70,63 @@ cross-tool points that matter here:
 | [`references/example-and-report.md`](references/example-and-report.md) | A full worked conversation; the `structured_report` JSON shape |
 | [`references/html-report.md`](references/html-report.md) | Optional customer-facing HTML report; read only when a downloadable, shareable or print-ready report is needed |
 | [`references/error-handling.md`](references/error-handling.md) | A write is refused, data is missing, or an answer does not fit the normal flow |
+
+<!-- shared:run-cost -->
+## Before a wide run: say what it costs, and ask for the scope
+
+This skill can read a whole store, which on a large account is the difference between an answer
+and a run that burns the user's model budget. **How big the run is, is the user's call - never a
+default this skill picks.**
+
+**Ask once, with the other opening questions, before the first bulk pull.** Rank candidates by
+spend first so the options carry real numbers, then ask in one line:
+
+> {N} campaigns / {M} ASINs are in scope - all of it is roughly {K} tool calls. The top {n}
+> carry {p}% of the spend, the top {n2} carry {p2}%. Run all of it, one of those, or a set
+> you name?
+
+Show the shape of the spend rather than a threshold of your own: the user picks the line, and
+no cut-off is invented here.
+
+**Get the denominator right, or say you could not.** A page is at most 500 rows, so on a large
+store the first page is not the store. Take the total for the same scope and period from one
+aggregate call and use that as the denominator, then page the ranking in a stable order until
+the coverage you are quoting is actually reached. If you cannot get there, quote the coverage
+you did reach over the rows you saw - never present 80% of one page as 80% of the store.
+
+**Nobody to answer** - a scheduled or unattended run - is not permission to read everything, and
+it is the one place this skill does pick a line, because no one can be asked. Take the entities
+that carry the **first 80% of spend**, and say so in the **first lines** of the output: scope not
+confirmed, this run covers X% of spend over N of M entities, these parts were not looked at.
+An unconfirmed scope must never read as a complete picture. 80% is a convention, not a measured
+optimum - it is registered as an unvalidated threshold.
+
+**It is also the lowest-priority rule here.** A scope the user gave wins; so does a scope already
+confirmed in a hand-over file - a prep change log, a restore plan - which is reused as it stands and
+**never narrowed on this skill's own initiative**. The 80% fallback is for read-only analysis with no
+scope of its own. It never trims a restore list, never decides which writes happen, and never
+shrinks a set someone already confirmed.
+
+**Totals are not what gets narrowed.** Store and account totals stay store-wide, from one
+aggregate call; a report whose totals move with the scope is wrong. The scope decides only which
+entities get examined one by one. Either way, the report says what the run covered and what it left out.
+
+**A step this skill says must see every row still sees every row.** Where its own rules reject a
+pre-screen - a ranking that filters nothing in practice, a count, a total - that step is outside
+the scope question; narrow the rest around it.
+
+Four habits that cost nothing:
+
+- **Pull once per question, reuse it** - **within one analysis pass**, for history that cannot have
+  changed since you read it. Never reuse a snapshot where the point is what is true *now*:
+  monitoring the live window, the stale check before a write, the read-back after one, a resumed
+  step and an undo all re-read, every time, however recently the same window was pulled.
+- **Never loop a tool that takes a list.** One call with 200 ids, not 200 calls.
+- **Say each thing once.** Advice that is identical for every campaign in a group belongs to the
+  group, said once - repeating it per entity is the largest avoidable part of the output.
+- **Going past the agreed scope means coming back.** Say what is missing and what it would take;
+  never quietly widen it.
+<!-- /shared:run-cost -->
 
 ## Not this skill? Go here
 
@@ -134,6 +191,31 @@ the monitor and reset skills can pick up where this one stops.
    negatives, lower budgets or lower bids - event traffic needs reach, and a cut is a separate
    decision (on event days, the monitor's).
 6. **Every write is logged.** The change log is what the monitor and the reset skill build on.
+
+<!-- shared:ceiling-raises -->
+## Ceilings are never raised on a bundled yes
+
+A **ceiling** is an object whose only job is to stop spend: a **portfolio budget cap**, a
+**managed group's total budget**, and the **store budget cap**. It is the customer's money limit,
+not a lever for this plan.
+
+- **Report it, never raise it by default.** When a ceiling would bind during the event, say which
+  one, what it is now, what the plan would need and the shortfall. Stop there.
+- **A raise needs its own yes.** Not the yes that approved the plan, the schedules or a table of
+  rows - a separate answer naming that object and the new amount. "Apply everything" is not that
+  answer, and neither is silence.
+- **A ceiling never rides along in a batch.** Keep it out of any write other rows share, so
+  approving budgets or bids can never carry a cap raise with it.
+- **The store budget cap is not yours to touch at all**: report the shortfall and ask the customer
+  to change it in the platform.
+- **Blocked is blocked.** If the host, the connector or the folder this runs in refuses a ceiling
+  write, that is the answer - do not retry it, do not route it through another tool, and do not
+  ask the user to lift the block so the plan can proceed.
+
+Putting a ceiling back to a value it already had is **not** a raise: `sparkx-promo-reset`
+restores the pre-promo value under its own confirmation rules, and this section does not
+restrict that.
+<!-- /shared:ceiling-raises -->
 
 ## Workflow
 
@@ -230,6 +312,19 @@ Eight checks, reported in this order, blockers first. Start by saying how much o
 spend is in managed groups with AI running: at about 80% or more, the plan is group-level and the
 campaign-level checks are reported briefly (`references/health-check.md` c, step 0).
 
+**Not all eight run by default.** The checks differ by an order of magnitude in what they cost
+to pull, and two of them buy little for the plan:
+
+| | Checks | Why |
+|---|---|---|
+| **Always** | **a** (stock), **c** (budget ceilings), **d** (managed groups), **e** (reference event), **h** (guardrails) | `a` is a safety check - a push into a product that stocks out mid-event is money burned, so it is never skipped, only scoped. `c`, `d` and `h` decide whether a push is possible at all, and each is one or two calls. `e` is a single dated pull and gives the lift `L` the rest of the maths needs |
+| **Always, but scoped** | **g** (brand / non-brand terms) | Six later rules depend on it, but search terms are the largest table here: run it over the agreed analysis set, not the whole store |
+| **Off unless asked** | **f** (product lines), and the **recent pauses** part of **b** | `f` feeds no later step - it is reporting only. `b`'s end-date and ended-but-enabled rows stay (a campaign that stops mid-event is a real planning error, and they come from a call `c` already makes); its "recent pauses" needs three more operation-log queries for a secondary signal |
+
+**Say which ones you skipped and what that costs**, in one line, next to the health check: no
+product-line breakdown, and pauses in the last 14 days not reviewed. The user can ask for either.
+When the scope question in "Before a wide run" has not been answered, keep this default.
+
 
 | # | Check | Flags |
 |---|---|---|
@@ -304,8 +399,9 @@ Full rules and formulas: [`references/push-plan.md`](references/push-plan.md). I
    confirmed warm-up days. There is no wind-down schedule - every schedule expires at the event
    end. Personality and budget-by-performance changes apply only to head groups. Groups
    with no room for more schedules, overlapping schedules, an empty target (until the user gives one), or SD: listed,
-   not written. Never before tomorrow. A **group total budget** raise is a separate, direct change
-   only when the total itself limits the group - it does not end on its own; the reset skill
+   not written. Never before tomorrow. A **group total budget** is a ceiling: raise it only when the
+   total itself limits the group, and only on its own yes naming the group and the amount (see
+   "Ceilings are never raised on a bundled yes") - it does not end on its own; the reset skill
    restores it.
 4. **SD managed groups** have no schedules: a goal or target change is a direct edit that the
    reset skill restores later. Offer it; do not do it by default.
@@ -322,7 +418,11 @@ Full rules and formulas: [`references/push-plan.md`](references/push-plan.md). I
    keywords and targets (not in fast-spending campaigns), raise top of search only where it
    converts better than the campaign as a whole - each only at or under the raise line, and
    capped by what a click is worth at the raise line. Nothing for ASINs flagged in the stock check, nothing for leave-alone campaigns.
-6. **Portfolio caps** that would bind on event days: raise them, or list them for the user.
+6. **Portfolio caps** that would bind on event days: **list them with the shortfall - never raise
+   them as part of this plan.** A cap is a ceiling (see "Ceilings are never raised on a bundled
+   yes"): say which portfolio, what the cap is now, what the event days need, and on which day it
+   would bind. Raising it is the user's own decision, asked for separately and never carried by
+   the yes that approves the plan.
 7. **Fit the total.** The money the raises add must fit in the extra money the user allows
    on each day (that day's budget - a normal day); scale raises down if it does not.
    Then say how much of the extra money the plan actually uses ("the plan adds $1,980 a day of
@@ -362,6 +462,11 @@ Full rules and formulas: [`references/push-plan.md`](references/push-plan.md). I
    (`references/change-log.md`). "继续大促准备" resumes from that file - re-read the
    current values and write the rows due that day - and never recomputes the plan, so the
    numbers stay the ones the user confirmed.
+   **A ceiling row is the exception**: a portfolio cap or group total budget is written on a resume
+   only when its `ceilingApproval` records a separate yes for that object at that amount. Missing
+   it - an older log written before the field existed, or a row whose planned amount has since
+   changed - means skip the row and ask again. `status: planned` says the plan was confirmed, not
+   that the ceiling was.
 4. **Write in this order**, each through its owning skill and its confirmation rules. Schedules
    (`sparkx-edit-ai-group`; **one group first**, the rest after the user has checked it in the
    platform - section 6) can go in on any day before they start. Everything else is a direct

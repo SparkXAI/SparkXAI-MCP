@@ -118,12 +118,16 @@ Page name **"ACOS 优先模式 / ACOS priority mode"** (a.k.a. Strict ACOS / str
 a **checkbox under 按表现调价 (bid-by-performance)** that makes the AI cut bids harder and
 faster when ACOS is badly off target. Field: `bidPerformanceStrictAcosStatus` (`0`/`1`).
 
-- **SP only** - SB and SD do not support it; don't send it for them.
-- **Requires ALL of these together, or it will NOT trigger** (don't claim it's active
-  otherwise): `targetType=2` (Maintain Stability / 保持订单稳定) **and** `bidPerformanceStatus=1`
-  (performance bidding on, AI mode) **and** an AI personality of at least `3` on performance
-  bidding. Enabling it means setting/confirming all three; a personality of 1-2 never
-  triggers it. **Which field carries that personality depends on the account.**
+- **SP and SB** - SD does not support it; don't send it for SD.
+- **Saving it checks nothing else.** The backend no longer validates `targetType`,
+  `bidPerformanceStatus` or personality when the switch is turned on (SP and SB alike), so a
+  successful save does not prove it is working. **`targetType` is not a condition** - it can be
+  on under any objective.
+- **It takes effect only with performance bidding on in AI mode** (`bidPerformanceStatus=1`,
+  rule 181 not in Rule mode); don't claim it's active otherwise. **The page also says it needs
+  an AI personality of at least `3` on performance bidding** and that 1-2 does not trigger it.
+  That comes from the page's wording and is unverified for SP and SB, so present it as the
+  platform's stated rule. **Which field carries that personality depends on the account.**
   - **Legacy accounts**: the group-level `aiPersonality`.
   - **Accounts that set personality per action space**: `bidPerformanceAiPersonality`.
     The group-level `aiPersonality` is still returned by a read on these accounts, but it
@@ -141,7 +145,7 @@ faster when ACOS is badly off target. Field: `bidPerformanceStrictAcosStatus` (`
   don't report it as a silent failure of your call.
 - **It's a tradeoff** - it can **underspend budget and reduce orders** in exchange for
   hitting ACOS. **Confirm this tradeoff with the user before enabling**, and don't turn it
-  on by default for every stability-target group.
+  on by default for every group.
 
 ### Telling the customer whether it is active
 
@@ -155,10 +159,10 @@ used, answer in this order, in product terms:
 2. **Say "ticked but not active", and that this is not an error**: the conditions above are not
    all met, so the AI bids as if the mode were off. Don't stop at "it's on but isn't doing
    anything" - without the reason it sounds broken.
-3. **Read all four conditions before answering, then list each with its current value**:
-   Objective (Maintain Stability), Adjust bids by performance (on, AI mode), the AI personality
-   that drives it (3 or higher), Auto Pacing (off). Naming only the first unmet one sends the
-   customer to fix it and still see no effect.
+3. **Read all three conditions before answering, then list each with its current value**:
+   Adjust bids by performance (on, AI mode), the AI personality that drives it (3 or higher,
+   as the page states), Auto Pacing (off). The objective is not a condition - don't list it.
+   Naming only the first unmet one sends the customer to fix it and still see no effect.
 4. **Use the page's labels**: no field names, no "12 action spaces". Personality is a number
    only - "AI personality: 2" on legacy accounts, "AI personality for Adjust bids by
    performance: 2" on per-action-space accounts - never "Conservative" or another text label.

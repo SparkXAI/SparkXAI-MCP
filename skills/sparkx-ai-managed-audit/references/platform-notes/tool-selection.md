@@ -5,6 +5,28 @@ Part of the shared platform notes. Index: [../platform-notes.md](../platform-not
 
 ## Tool Selection Decision Tree
 
+### First: which advertising product
+
+These three tools read **Sponsored Ads only** (SP / SB / SD). Settle the product before the tool:
+
+- **Sponsored Ads** - use the tree below.
+- **Amazon DSP** - advertisers, orders, line items, DSP AI managed groups - is not in this tree.
+  Use the DSP tools (`get_dsp_perf`, `get_dsp_entity_metadata`, `get_dsp_operation_log`) and the
+  `sparkx-query-dsp` skill.
+- **Both** - query each product separately and report them side by side, each labelled.
+
+Across the two products:
+
+- **Never answer a DSP question from these tools**, or a Sponsored Ads question from the DSP tools.
+- **Never pass an id across.** `profileId` belongs to Sponsored Ads and `advertiserId` to DSP; an
+  AI managed group id from one product never goes into the other product's tools.
+- **Never fold DSP into a Sponsored Ads figure.** No combined spend, sales, ACOS, ROAS or share:
+  the two attribute sales differently and may report in different currencies.
+- **When the scope may include DSP and you answered from these tools alone**, say the figures are
+  Sponsored Ads only. If the DSP tools are not in your tool list, say DSP was not queried.
+
+### Then: which Sponsored Ads tool
+
 ```
 User intent:
 ├── Has a time range + wants metric data (spend/sales/ACOS/clicks/...)

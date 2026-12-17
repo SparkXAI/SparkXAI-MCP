@@ -4,6 +4,8 @@
 
 SparkX AI MCP 支持数据查询、AI 托管组管理、SP/SB/SD Campaign 与广告组创建、广告组合创建、词库与标签管理，以及 Amazon Sponsored Ads 广告实体编辑。可创建包含广告组、推广商品、投放与广告位设置的 SP、SB 或 SD Campaign，也可在已有任意类型的 Campaign 下新建广告组，并可创建广告组合；可修改 Campaign 预算、状态和 SP 竞价策略，调整广告组合归属、组合预算与起止日期、广告组状态，并管理关键词与 Target 的状态和竞价，以及推广商品和否定投放。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
 
+SparkX AI MCP 还可以**只读查询 Amazon DSP**：广告主、订单、line item、创意、受众、商品、供应来源、广告位和 Deal 的当前配置、指定日期范围的效果数据和变更记录。DSP 使用独立权限（`amazon_dsp:read`）。
+
 ---
 
 ## 能帮你做什么
@@ -25,6 +27,7 @@ SparkX AI MCP 支持数据查询、AI 托管组管理、SP/SB/SD Campaign 与广
 | **实体配置 / 元数据** | 广告活动、广告组、投放、推广商品、ASIN、托管组、产品线信息等 |
 | **操作日志** | 人工与 AI 的操作记录，可按操作者、动作类型、实体、时间窗筛选 |
 | **AI 托管组管理** | 创建、编辑和删除 SP、SB、SD 托管组；调整支持的托管目标、预算、活动归属和 AI 行动空间设置 |
+| **Amazon DSP（只读）** | 广告主、订单（DSP 广告活动）、line item、创意、受众、商品、供应来源、广告位和 Deal：配置、效果和变更记录。需要 `amazon_dsp:read` 权限；DSP 数据与 Sponsored Ads 分开呈现，不合并计算 |
 | **广告实体管理** | 创建 SP、SB 或 SD Campaign 及广告组合；修改 Campaign 预算、状态、SP 竞价策略、广告位加价和 AMC 受众加价；管理关键词和 Target 的状态与竞价；归档推广商品；创建、复制或更新支持的否定投放 |
 
 ---
@@ -73,9 +76,11 @@ https://github.com/SparkXAI/SparkXAI-MCP/blob/main/docs/installation.md
 
 ## Skills
 
-MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得好不好"。官方 Skills 分两类——必装，以及可选（专项工具 Skill 加分析场景 Skill）：
+MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得好不好"。每个 Skill 属于一个**工具族**——Sponsored Ads 或 Amazon DSP，**必装 / 可选按工具族划分**：用哪个工具族，就装哪个工具族的必装 Skills。
 
 从 SparkX AI Skill Hub 查找时，请使用第一列的官方名称；从 GitHub 安装时，使用对应的 `sparkx-*` 标识。
+
+### Sponsored Ads
 
 **必装（8 个）**——基础查询、托管组管理、SP Campaign 创建和广告实体编辑能力：
 
@@ -115,9 +120,19 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 | 大促调整复位 | [sparkx-promo-reset](skills/sparkx-promo-reset/) | 大促调整复位：找回大促期间的人为修改与大促前配置，可全部复位或按大促后表现分阶段回落，并在执行前预览、执行后回读 |
 | AI 托管组诊断 | [sparkx-ai-managed-audit](skills/sparkx-ai-managed-audit/) | AI 托管组诊断：按可配置的成功标准给托管活动确定性评级，挑出差级活动，按托管组给出拆组 / 目标 / 人格 / 行动空间的调整建议 |
 
+### Amazon DSP
+
+独立的产品和账号体系：查询对象是 DSP 广告主，不是 Sponsored Ads 店铺。DSP 读取需要单独的 `amazon_dsp:read` 权限，能查 Sponsored Ads 的连接不一定有 DSP 权限。
+
+**必装（1 个）**——使用 DSP 工具时安装：
+
+| SparkX AI Skill Hub 官方名称 | GitHub Skill 标识 | 对应 MCP Tool | 用途 |
+|-----------------------------|-------------------|--------------|------|
+| Amazon DSP广告查询工具 | [sparkx-query-dsp](skills/sparkx-query-dsp/) | `get_dsp_entity_metadata` / `get_dsp_perf` / `get_dsp_operation_log` | 查询 DSP 广告主、订单（DSP 广告活动）、line item、创意、受众、商品、供应来源、广告位和 Deal：当前配置、指定日期范围的效果和变更记录；每次查询一个广告主 |
+
 **安装方式**（任选其一）：
 
-- **Claude Code / Codex / Cursor 等**：把 [`skills/`](skills/) 目录发给 AI，说一句"帮我把 8 个必装 Skill 装上"，可选 Skills 按需加装。
+- **Claude Code / Codex / Cursor 等**：把 [`skills/`](skills/) 目录发给 AI，说一句"帮我把必装 Skill 装上"，按用到的工具族安装（Sponsored Ads 8 个、Amazon DSP 1 个），可选 Skills 按需加装。
 - **Claude 网页版 / 桌面 App 等界面类助手**：设置 → Skills → 上传，逐个添加。
 
 各 Skill 版本见 [skills/manifest.json](skills/manifest.json)，版本历史见 [CHANGELOG.md](CHANGELOG.md)。
@@ -136,6 +151,7 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 - 「把这个托管组的目标 ACOS 改为 25%，执行前列出原值和新值。」
 - 「把这个 Campaign 的日预算改成 100，执行前展示当前预算和新预算。」
 - 「暂停这些关键词，执行前确认店铺、Campaign 和广告组。」
+- 「这个广告主上个月各 DSP 订单的花费，把平台费、受众费和代理费拆开列。」
 
 **提示词技巧**：说清时间范围、维度、指标、排序、Top N；点名店铺；一次一个意图，复杂需求拆开问。
 
@@ -147,6 +163,7 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 - **写入范围**：当前支持 AI 托管组管理、SP/SB/SD Campaign 与广告组合创建，以及部分广告实体编辑。可创建 SP、SB 或 SD Campaign 及广告组合，并修改 Campaign 预算、状态、SP 竞价策略、广告位加价和 AMC 受众加价，包括通过状态更新归档 Campaign；暂不支持使用独立删除操作。
 - **托管组词库设置**：创建或编辑 SP/SB 托管组时，可按 ID 引用已有词库，用于品牌词、竞品词、定向收割排除和否定定向排除；两项排除的名单类型只读。
 - **其他限制**：托管组排期仅支持 SP/SB 读写。现有模板可以读取并用于创建或编辑托管组，可复用模板本身仍需在平台创建和编辑。RBA 规则配置可读、不可改；行动空间支持从 RBA 切换为 AI，不支持反向切换。
+- **Amazon DSP 只读**：可查询 DSP 配置、效果和变更记录，每次一个广告主；不能通过 MCP 修改 DSP。DSP 需要 `amazon_dsp:read` 权限，DSP 数据不计入 Sponsored Ads 的汇总、ACOS 或 ROAS。
 - **范围**：OAuth 和 MCP Token 共用一个服务地址。实际可用的工具和可访问的店铺取决于 SparkX 账号权限及本次授权范围，可能少于账号本身可访问的范围。
 - **历史回溯**：约可查最近 15 个月。
 - **非秒级实时**：与 SparkX AI 平台数据更新节奏一致；效果数据默认按天，受支持的 AMS 场景可按小时查询。

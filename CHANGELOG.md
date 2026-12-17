@@ -2,6 +2,26 @@
 
 本文件记录 SparkX AI MCP Skills 与配套文档的版本变化。
 
+## [1.5.0] - 2026-12-17
+
+### 新增
+
+- **Amazon DSP 只读查询：`sparkx-query-dsp` `1.0.0`** —— 新 Skill，对应三个 DSP 工具 `get_dsp_entity_metadata`、`get_dsp_perf`、`get_dsp_operation_log`（权限 `amazon_dsp:read`，与 Sponsored Ads 分开）。覆盖广告主、订单（DSP 广告活动）、line item、创意、受众、商品、供应来源、广告位和 Deal：当前配置、指定日期范围的效果和变更记录，每次查询一个广告主。订单层报表包含费用拆分（平台费、受众费、代理费、第三方费用，以及 AI 投放花费）和站外转化次数。**所有 id 都按 JSON 字符串传**——DSP id 是 18 位，按数字传会丢精度。
+- **`skills/manifest.json` 增加工具族。** 每个条目新增 `toolFamily`（`sa` = Sponsored Ads，`dsp` = Amazon DSP），`required` 按工具族计算：只用一个工具族的客户，只需装该工具族的必装 Skills（Sponsored Ads 8 个，DSP 1 个）。
+- **跨数据源的结果分开报告**（`sparkx-query-ads-performance`、`sparkx-query-entity-metadata`、`sparkx-query-operation-log`、`sparkx-query-dsp`）：一个回答用到两个工具时，每个数据源单独说明是没查、查询失败、只拿到部分还是完整。部分结果（还有页没翻、被截断、缺店铺或缺时间窗）不当成完整范围；没返回的行不当成 0；返回的最早一条变更不说成第一次变更。
+- **大范围运行先问范围**（11 个分析与大促 Skill）：全店拉数前先说明大约要调用多少次、花费如何分布，由用户选范围。无人值守运行只看覆盖前 80% 花费的对象，并在输出开头写明；汇总数字始终按全店计算。
+
+### 变更
+
+- **Sponsored Ads 的 Skill 先判断广告产品。** 查询与分析类 Skill 选工具前先区分 Sponsored Ads 和 DSP：DSP 问题交给 `sparkx-query-dsp`，两边的 id 不混用（`profileId` 属于 Sponsored Ads，`advertiserId` 属于 DSP），DSP 不并入 Sponsored Ads 的花费、销售额、ACOS、ROAS 或占比。范围可能包含 DSP 但没有查询时，回答里会说明。
+- **SB 托管组**：严控 ACOS（ACOS 优先模式）、广告位调价和分时调价现在 SB 也支持。ACOS 优先模式不再要求"保持订单稳定"目标，只要按表现调价处于 AI 模式开启、且自动控速关闭就会生效。批量编辑只能打开、不能关闭，关闭需逐个托管组修改。
+- **市场数据分页**：`get_market_search_perf` 和 `get_aba_search_term_rank` 每次最多返回 1,000 行。`data.hasNextPage` 为 true 时当前页不是完整答案——用 `offset` = `data.nextOffset` 重复调用，或缩小搜索词和日期范围。ABA 字段现在在两种粒度的周度行上都有（`marketAsinQuery` 每个 ASIN 行重复一份，按搜索词和周只读一次）。不支持的站点直接按参数错误拒绝，不再返回空结果。
+- **大促期间不随批量确认上调上限**（`sparkx-promo-prep`、`sparkx-promo-monitor`、`sparkx-promo-reset`）：广告组合预算上限和托管组总预算默认只报告、不上调；上调需要单独确认，不和其他改动放在同一批；店铺预算上限一律不动。`sparkx-promo-prep` 的健康检查改为分级：库存、预算上限、托管组、参考大促和护栏始终检查；品牌 / 非品牌词按约定的分析范围检查；产品线拆分和近期暂停记录只在用户要求时检查。
+- **报告类 Skill 的操作日志计数**按 `operationType`（展示 `operationTypeText`）分组；日志行没有 `actionType`。
+- `get_entity_metadata`：创意的 `fileType` / `assetSubType` 筛选取文件格式和子类型（`PNG`、`MP4`、`LOGO` 等）；`IMAGE` / `VIDEO` 会被 `invalid_params` 拒绝。
+- **版本号。** 内容有改动的 Skill 升 minor 位：`sparkx-query-ads-performance` `1.4.13` -> `1.5.0`、`sparkx-query-entity-metadata` `1.4.14` -> `1.5.0`、`sparkx-query-operation-log` `1.3.11` -> `1.4.0`、`sparkx-create-ai-group` `1.2.9` -> `1.3.0`、`sparkx-edit-ai-group` `1.2.9` -> `1.3.0`、`sparkx-delete-ai-group` `1.0.13` -> `1.1.0`、`sparkx-query-market-data` `1.0.5` -> `1.1.0`、`sparkx-weekly-ads-report` `1.1.8` -> `1.2.0`、`sparkx-monthly-ads-report` `1.2.6` -> `1.3.0`、`sparkx-ads-structure-analysis` `1.1.9` -> `1.2.0`、`sparkx-product-diagnosis` `1.2.7` -> `1.3.0`、`sparkx-asin-deep-dive` `1.0.2` -> `1.1.0`、`sparkx-search-term-diagnosis` `1.1.1` -> `1.2.0`、`sparkx-sqp-insight` `1.0.4` -> `1.1.0`、`sparkx-category-scorecard` `1.0.4` -> `1.1.0`、`sparkx-promo-prep` `1.0.2` -> `1.1.0`、`sparkx-promo-monitor` `1.0.1` -> `1.1.0`、`sparkx-promo-reset` `1.1.2` -> `1.2.0`、`sparkx-ai-managed-audit` `1.0.1` -> `1.1.0`。未变：`sparkx-edit-ads` `1.3.2`、`sparkx-create-campaign` `1.2.2`、`sparkx-manage-keyword-list` `1.0.2`、`sparkx-manage-sa-labels` `1.0.1`。
+- `.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json`、`.codex-plugin/plugin.json` 从 `v1.4.3` 升到 `v1.5.0`；`skills/manifest.json` 同步。
+
 ## [1.4.3] - 2026-12-08
 
 ### 新增

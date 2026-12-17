@@ -11,7 +11,7 @@ description: >-
   creates the group itself - it is NOT for enabling or editing an existing group (use
   sparkx-edit-ai-group) or deleting one (use sparkx-delete-ai-group).
 metadata:
-  version: 1.2.9
+  version: 1.3.0
 ---
 
 # Create AI Managed Group
@@ -102,11 +102,13 @@ confirm the meaning first, then use the ad-type reference to pick the field.
 - **AI on/off at creation**: AI starts on unless the user asks otherwise (staged flows
   excepted) - see "AI on vs off at creation" below and the preview step.
 - **"ACOS 优先模式 / strict ACOS / ACOS priority"** (`bidPerformanceStrictAcosStatus`) - a
-  sub-switch of 按表现调价, **SP only**, and only triggers with `targetType=2` +
-  `bidPerformanceStatus=1` + an AI personality of at least `3` on 按表现调价 - which
+  sub-switch of 按表现调价, **SP and SB**. Saving it checks no other setting (`targetType`,
+  `bidPerformanceStatus` and personality are not validated); it only takes effect with
+  `bidPerformanceStatus=1` in AI mode, and the page also says it needs
+  an AI personality of at least `3` on 按表现调价 - which
   field that is depends on the account: group-level `aiPersonality` on legacy
   accounts, `bidPerformanceAiPersonality` where personality is set per action space
-  ([`references/ai-personality.md`](references/ai-personality.md)). It's a tradeoff (may underspend / reduce
+  ([`references/ai-personality.md`](references/ai-personality.md); this personality rule is the page's wording, unverified for SP and SB). It's a tradeoff (may underspend / reduce
   orders) - confirm with the user before enabling. See
   [`references/coupling-rules.md`](references/coupling-rules.md).
 
@@ -381,7 +383,6 @@ A managed group **can** now be created from a platform template via `templateId`
   rules over (see `sparkx-edit-ai-group`).
 - **Templates are not tied to an ad type; on an SB group the SP-only switches are turned off.**
   If the template has any SP-only switch on (`bidAmazonBusinessStatus`, `btbRangeStatus`,
-  `bidPerformanceStrictAcosStatus`, `bidAdPlaceStatus`/`bidAdPlaceRangeStatus`,
   `structPauseProductStatus`/`structPauseCampaignStatus`), the SB create still succeeds: the
   server turns those switches off and the response summary lists them (`... template switches
   not supported for sponsoredBrands were turned off: <fields>`). Most system templates are

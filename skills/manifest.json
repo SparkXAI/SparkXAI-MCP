@@ -1,217 +1,442 @@
 {
-  "$schema_note": "Machine-readable manifest of SparkX AI MCP official skills. Version fields must stay in sync with each skill's SKILL.md frontmatter (`metadata.version`).",
+  "$schema_note": "Machine-readable manifest of SparkX AI MCP official skills. Version fields must stay in sync with each skill's SKILL.md frontmatter (`metadata.version`). `toolFamily` is the tool family a Skill belongs to (`sa` = Sponsored Ads, `dsp` = Amazon DSP), and `required` is scoped to it: a customer who uses only one family installs only that family's required Skills.",
   "manifest_version": 1,
-  "updated_at": "2026-12-07",
-  "release": "v1.4.3",
+  "updated_at": "2026-12-17",
+  "release": "v1.5.0",
   "skills": [
     {
       "name": "sparkx-query-ads-performance",
-      "version": "1.4.13",
+      "version": "1.5.0",
+      "toolFamily": "sa",
       "required": true,
-      "mcp_tools": ["get_ads_perf"],
-      "scopes": ["amazon_sa_performance_data:read"],
+      "mcp_tools": [
+        "get_ads_perf"
+      ],
+      "scopes": [
+        "amazon_sa_performance_data:read"
+      ],
       "path": "sparkx-query-ads-performance",
       "description": "Query advertising performance metrics: spend, clicks, sales, ACOS, ROAS, trends, rankings, period comparison, plus hourly (AMS), keyword-placement, and Vendor ASIN (shipped/ordered, distributorView/sellingProgram) breakdowns."
     },
     {
       "name": "sparkx-query-entity-metadata",
-      "version": "1.4.14",
+      "version": "1.5.0",
+      "toolFamily": "sa",
       "required": true,
-      "mcp_tools": ["get_entity_metadata"],
-      "scopes": ["amazon_sa_ads_configuration:read"],
+      "mcp_tools": [
+        "get_entity_metadata"
+      ],
+      "scopes": [
+        "amazon_sa_ads_configuration:read"
+      ],
       "path": "sparkx-query-entity-metadata",
       "description": "Query advertising entity metadata: configuration and delivery status, campaign budget usage (remaining budget, budget status, in/out-of-budget time), category and brand targeting IDs, the SB/SD creation entities (brand, store, page ASINs, creative assets, SD audiences), managed-group schedules, campaign enabled-rule types, and managed-group Rule-mode configuration."
     },
     {
       "name": "sparkx-query-operation-log",
-      "version": "1.3.11",
+      "version": "1.4.0",
+      "toolFamily": "sa",
       "required": true,
-      "mcp_tools": ["get_operation_log"],
-      "scopes": ["amazon_sa_ads_logs:read"],
+      "mcp_tools": [
+        "get_operation_log"
+      ],
+      "scopes": [
+        "amazon_sa_ads_logs:read"
+      ],
       "path": "sparkx-query-operation-log",
       "description": "Query operation logs: user and AI action history on ad entities (bid, budget, status changes), including the entity- and profile-count-dependent timestamp timezone rules."
     },
     {
       "name": "sparkx-create-ai-group",
-      "version": "1.2.9",
+      "version": "1.3.0",
+      "toolFamily": "sa",
       "required": true,
-      "mcp_tools": ["create_sd_ai_managed_group", "save_sp_sb_ai_managed_group", "save_sp_sb_ai_group_schedule", "get_ai_group_template", "get_sp_sb_ai_personality_recommendation"],
-      "scopes": ["amazon_sa_managed_group:write"],
+      "mcp_tools": [
+        "create_sd_ai_managed_group",
+        "save_sp_sb_ai_managed_group",
+        "save_sp_sb_ai_group_schedule",
+        "get_ai_group_template",
+        "get_sp_sb_ai_personality_recommendation"
+      ],
+      "scopes": [
+        "amazon_sa_managed_group:write"
+      ],
       "path": "sparkx-create-ai-group",
       "description": "Create SP, SB, or SD AI managed groups and assign campaigns after explicit confirmation, optionally from a platform template recommended by campaign purpose, and with an SP/SB schedule."
     },
     {
       "name": "sparkx-edit-ai-group",
-      "version": "1.2.9",
+      "version": "1.3.0",
+      "toolFamily": "sa",
       "required": true,
-      "mcp_tools": ["edit_sd_ai_managed_group", "save_sp_sb_ai_managed_group", "save_sp_sb_ai_group_schedule", "get_ai_group_template", "get_sp_sb_ai_personality_recommendation"],
-      "scopes": ["amazon_sa_managed_group:write"],
+      "mcp_tools": [
+        "edit_sd_ai_managed_group",
+        "save_sp_sb_ai_managed_group",
+        "save_sp_sb_ai_group_schedule",
+        "get_ai_group_template",
+        "get_sp_sb_ai_personality_recommendation"
+      ],
+      "scopes": [
+        "amazon_sa_managed_group:write"
+      ],
       "path": "sparkx-edit-ai-group",
       "description": "Edit one or multiple AI managed groups with confirmation and read-back verification; apply templates (recommended by campaign purpose) and manage SP/SB group schedules."
     },
     {
       "name": "sparkx-delete-ai-group",
-      "version": "1.0.13",
+      "version": "1.1.0",
+      "toolFamily": "sa",
       "required": true,
-      "mcp_tools": ["delete_ai_managed_group"],
-      "scopes": ["amazon_sa_managed_group_delete:write"],
+      "mcp_tools": [
+        "delete_ai_managed_group"
+      ],
+      "scopes": [
+        "amazon_sa_managed_group_delete:write"
+      ],
       "path": "sparkx-delete-ai-group",
       "description": "Delete an AI managed group and explicitly release or migrate its campaigns."
     },
     {
       "name": "sparkx-edit-ads",
       "version": "1.3.2",
+      "toolFamily": "sa",
       "required": true,
-      "mcp_tools": ["batch_update_ads"],
-      "scopes": ["amazon_sa_campaign_edit:write"],
+      "mcp_tools": [
+        "batch_update_ads"
+      ],
+      "scopes": [
+        "amazon_sa_campaign_edit:write"
+      ],
       "path": "sparkx-edit-ads",
-      "description": "Edit live ad entities in bulk via batch_update_ads: campaign budget / state / bidding / portfolio membership, portfolio budgets and dates, ad group state, keywords, targets, promoted products and negatives, including expansion from keyword lists. 31 routes, 15 that may require two-phase confirmation."
+      "description": "Edit live ad entities in bulk via batch_update_ads: campaign budget / state / bidding / portfolio membership, portfolio budgets and dates, ad group state, keywords, targets, promoted products and negatives, including expansion from keyword lists. 33 routes, 16 that may require two-phase confirmation."
     },
     {
       "name": "sparkx-create-campaign",
       "version": "1.2.2",
+      "toolFamily": "sa",
       "required": true,
-      "mcp_tools": ["create_sp_sb_campaign", "create_sd_campaign", "create_sp_ad_group", "create_sb_ad_group", "create_sd_ad_group", "create_portfolio"],
-      "scopes": ["amazon_sa_campaign_create:write"],
+      "mcp_tools": [
+        "create_sp_sb_campaign",
+        "create_sd_campaign",
+        "create_sp_ad_group",
+        "create_sb_ad_group",
+        "create_sd_ad_group",
+        "create_portfolio"
+      ],
+      "scopes": [
+        "amazon_sa_campaign_create:write"
+      ],
       "path": "sparkx-create-campaign",
       "description": "Create new SP, SB and SD campaigns in bulk, add ad groups to existing campaigns of any type, and create portfolios - with promoted products, targeting, negatives and SB/SD creatives. New-campaign creation also supports placement adjustments and an optional AMC audience. Which ad types are enabled is server configuration."
     },
     {
       "name": "sparkx-manage-keyword-list",
       "version": "1.0.2",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_keyword_list", "create_keyword_list", "update_keyword_list", "delete_keyword_list"],
-      "scopes": ["amazon_sa_keywords_list:write"],
+      "mcp_tools": [
+        "get_keyword_list",
+        "create_keyword_list",
+        "update_keyword_list",
+        "delete_keyword_list"
+      ],
+      "scopes": [
+        "amazon_sa_keywords_list:write"
+      ],
       "path": "sparkx-manage-keyword-list",
       "description": "Manage keyword lists (corpus): search and inspect lists, create one with keywords and linked products, add or remove keywords or products, change visibility, and delete with two-phase confirmation. Lists are referenced by id from campaigns, ad groups and AI managed groups; the match type is chosen there, not on the list."
     },
     {
       "name": "sparkx-query-market-data",
-      "version": "1.0.5",
+      "version": "1.1.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_market_search_perf", "get_aba_search_term_rank", "get_peer_benchmark"],
-      "scopes": ["sqp:read", "amazon_sa_performance_data:read", "benchmark:read"],
+      "mcp_tools": [
+        "get_market_search_perf",
+        "get_aba_search_term_rank",
+        "get_peer_benchmark"
+      ],
+      "scopes": [
+        "sqp:read",
+        "amazon_sa_performance_data:read",
+        "benchmark:read"
+      ],
       "path": "sparkx-query-market-data",
       "description": "Query Amazon market and peer data outside the account: SQP / ABA search-term demand, share and top-3 ASINs via get_market_search_perf, ABA rank and top-3 of named terms without SQP access via get_aba_search_term_rank, and Sponsored Ads brand peer benchmarks (P25 / P50 / P75 by brand, category, ad product and goal) via get_peer_benchmark. Weekly search data; benchmarks weekly or monthly. One store per call, never joined to ad data."
     },
     {
       "name": "sparkx-weekly-ads-report",
-      "version": "1.1.8",
+      "version": "1.2.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_ads_perf", "get_entity_metadata", "get_operation_log"],
-      "scopes": ["amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_ads_logs:read"],
+      "mcp_tools": [
+        "get_ads_perf",
+        "get_entity_metadata",
+        "get_operation_log"
+      ],
+      "scopes": [
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_configuration:read",
+        "amazon_sa_ads_logs:read"
+      ],
       "path": "sparkx-weekly-ads-report",
       "description": "Generate a weekly ad performance recap: KPI card with WoW comparison, 7-day trend, anomalies, top movers, next-week actions."
     },
     {
       "name": "sparkx-monthly-ads-report",
-      "version": "1.2.6",
+      "version": "1.3.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_ads_perf", "get_entity_metadata", "get_operation_log"],
-      "scopes": ["amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_ads_logs:read"],
+      "mcp_tools": [
+        "get_ads_perf",
+        "get_entity_metadata",
+        "get_operation_log"
+      ],
+      "scopes": [
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_configuration:read",
+        "amazon_sa_ads_logs:read"
+      ],
       "path": "sparkx-monthly-ads-report",
       "description": "Generate a monthly ad performance recap: full-month KPIs (MoM + YoY), structural breakdown, product and keyword analysis, next-month recommendations."
     },
     {
       "name": "sparkx-ads-structure-analysis",
-      "version": "1.1.9",
+      "version": "1.2.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_ads_perf", "get_entity_metadata"],
-      "scopes": ["amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read"],
+      "mcp_tools": [
+        "get_ads_perf",
+        "get_entity_metadata"
+      ],
+      "scopes": [
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_configuration:read"
+      ],
       "path": "sparkx-ads-structure-analysis",
       "description": "Analyze spend and efficiency breakdown across campaign type / marketplace / portfolio / weekday / hour-of-day dimensions and flag structural mismatches."
     },
     {
       "name": "sparkx-product-diagnosis",
-      "version": "1.2.7",
+      "version": "1.3.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_ads_perf", "get_entity_metadata", "get_operation_log"],
-      "scopes": ["amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_ads_logs:read"],
+      "mcp_tools": [
+        "get_ads_perf",
+        "get_entity_metadata",
+        "get_operation_log"
+      ],
+      "scopes": [
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_configuration:read",
+        "amazon_sa_ads_logs:read"
+      ],
       "path": "sparkx-product-diagnosis",
       "description": "Diagnose ASIN-level health: portfolio tiering plus a separate lifecycle stage from SP advertising age and total-sales trend, variant comparison, diagnostic cards for underperformers, keep/optimize/cut recommendations."
     },
     {
       "name": "sparkx-asin-deep-dive",
-      "version": "1.0.2",
+      "version": "1.1.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_ads_perf", "get_entity_metadata", "get_operation_log", "get_market_search_perf", "get_peer_benchmark"],
-      "scopes": ["amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_ads_logs:read", "sqp:read", "benchmark:read"],
+      "mcp_tools": [
+        "get_ads_perf",
+        "get_entity_metadata",
+        "get_operation_log",
+        "get_market_search_perf",
+        "get_peer_benchmark"
+      ],
+      "scopes": [
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_configuration:read",
+        "amazon_sa_ads_logs:read",
+        "sqp:read",
+        "benchmark:read"
+      ],
       "path": "sparkx-asin-deep-dive",
       "description": "Deep-dive one ASIN or parent ASIN: traffic and ad structure, variants, stock and ACOS mechanism. Use platform SQP / ABA and available competitorProduct data first; brand peer benchmarks are context only. SellerSprite can add organic rank and broader category or competitor comparisons."
     },
     {
       "name": "sparkx-search-term-diagnosis",
-      "version": "1.1.1",
+      "version": "1.2.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_ads_perf", "get_entity_metadata", "get_operation_log"],
-      "scopes": ["amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_ads_logs:read"],
+      "mcp_tools": [
+        "get_ads_perf",
+        "get_entity_metadata",
+        "get_operation_log"
+      ],
+      "scopes": [
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_configuration:read",
+        "amazon_sa_ads_logs:read"
+      ],
       "path": "sparkx-search-term-diagnosis",
       "description": "Diagnose search-term spend with fixed, reproducible rules: spend distribution by order tier, brand vs non-brand, negative candidates (incl. pausing zero-order exact keywords), harvest candidates and fragmented exact keywords; thresholds from the store's order value and target ACOS. Read-only."
     },
     {
       "name": "sparkx-sqp-insight",
-      "version": "1.0.4",
+      "version": "1.1.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_market_search_perf", "get_ads_perf", "get_entity_metadata", "get_operation_log"],
-      "scopes": ["sqp:read", "amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_ads_logs:read"],
+      "mcp_tools": [
+        "get_market_search_perf",
+        "get_ads_perf",
+        "get_operation_log"
+      ],
+      "scopes": [
+        "sqp:read",
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_logs:read"
+      ],
       "path": "sparkx-sqp-insight",
       "description": "Read-only SQP and weekly ABA diagnosis for selected terms or ASINs, with optional ad performance and change history as context. Uses MCP only; no execution plan."
     },
     {
       "name": "sparkx-category-scorecard",
-      "version": "1.0.4",
+      "version": "1.1.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_market_search_perf",
-        "get_peer_benchmark", "get_ads_perf", "get_entity_metadata", "get_operation_log"],
-      "scopes": ["sqp:read",
-        "benchmark:read", "amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_ads_logs:read"],
+      "mcp_tools": [
+        "get_market_search_perf",
+        "get_peer_benchmark",
+        "get_ads_perf",
+        "get_entity_metadata",
+        "get_operation_log"
+      ],
+      "scopes": [
+        "sqp:read",
+        "benchmark:read",
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_configuration:read",
+        "amazon_sa_ads_logs:read"
+      ],
       "path": "sparkx-category-scorecard",
       "description": "Read-only performance and matched brand peer ranges for one specified category or confirmed ASIN scope. Uses MCP only; no whole-store scoring or budget allocation."
     },
     {
       "name": "sparkx-promo-prep",
-      "version": "1.0.2",
+      "version": "1.1.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_ads_perf", "get_entity_metadata", "get_operation_log", "batch_update_ads", "save_sp_sb_ai_group_schedule", "save_sp_sb_ai_managed_group", "edit_sd_ai_managed_group"],
-      "scopes": ["amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_ads_logs:read", "amazon_sa_campaign_edit:write", "amazon_sa_managed_group:write"],
+      "mcp_tools": [
+        "get_ads_perf",
+        "get_entity_metadata",
+        "get_operation_log",
+        "batch_update_ads",
+        "save_sp_sb_ai_group_schedule",
+        "save_sp_sb_ai_managed_group",
+        "edit_sd_ai_managed_group"
+      ],
+      "scopes": [
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_configuration:read",
+        "amazon_sa_ads_logs:read",
+        "amazon_sa_campaign_edit:write",
+        "amazon_sa_managed_group:write"
+      ],
       "path": "sparkx-promo-prep",
       "description": "Before a promotion, check readiness (stock vs event demand, portfolio caps and end dates, campaigns already out of budget, managed-group schedules), size the push to the user's event budget, and prepare it: role-matched dated schedules for eligible SP/SB managed groups (Promotion sales boost only for head groups the user confirms; others on Drive growth or kept on Optimize ROAS), budget / bid / top-of-search raises for campaigns outside groups, a product-line summary, preview, change log and read-back."
     },
     {
       "name": "sparkx-promo-monitor",
-      "version": "1.0.1",
+      "version": "1.1.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_ads_perf", "get_entity_metadata", "get_operation_log", "batch_update_ads", "save_sp_sb_ai_group_schedule", "save_sp_sb_ai_managed_group", "edit_sd_ai_managed_group"],
-      "scopes": ["amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_ads_logs:read", "amazon_sa_campaign_edit:write", "amazon_sa_managed_group:write"],
+      "mcp_tools": [
+        "get_ads_perf",
+        "get_entity_metadata",
+        "get_operation_log",
+        "batch_update_ads",
+        "save_sp_sb_ai_group_schedule",
+        "save_sp_sb_ai_managed_group",
+        "edit_sd_ai_managed_group"
+      ],
+      "scopes": [
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_configuration:read",
+        "amazon_sa_ads_logs:read",
+        "amazon_sa_campaign_edit:write",
+        "amazon_sa_managed_group:write"
+      ],
       "path": "sparkx-promo-monitor",
       "description": "During a promotion, read today's hourly spend pace, current budget usage and today's changes, classify every campaign (winner running out, not converting, over the limit, ...), and propose small capped moves for the user's goal right now (push, slow down, push ASINs, stay inside a limit), including event-day pause and low-stock questions - with preview, change log and read-back."
     },
     {
       "name": "sparkx-promo-reset",
-      "version": "1.1.2",
+      "version": "1.2.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_operation_log", "get_ads_perf", "get_entity_metadata", "batch_update_ads", "save_sp_sb_ai_managed_group", "save_sp_sb_ai_group_schedule", "edit_sd_ai_managed_group"],
-      "scopes": ["amazon_sa_ads_logs:read", "amazon_sa_performance_data:read", "amazon_sa_ads_configuration:read", "amazon_sa_campaign_edit:write", "amazon_sa_managed_group:write"],
+      "mcp_tools": [
+        "get_operation_log",
+        "get_ads_perf",
+        "get_entity_metadata",
+        "batch_update_ads",
+        "save_sp_sb_ai_managed_group",
+        "save_sp_sb_ai_group_schedule",
+        "edit_sd_ai_managed_group"
+      ],
+      "scopes": [
+        "amazon_sa_ads_logs:read",
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_configuration:read",
+        "amazon_sa_campaign_edit:write",
+        "amazon_sa_managed_group:write"
+      ],
       "path": "sparkx-promo-reset",
       "description": "After a promotion, recover every human bid, budget, placement and managed-group change and its pre-promo value from the operation log, and restore it - all at once, or by post-promo performance (now, stepped down over days, or left to the customer), as the user chooses - or from the customer's own uploaded record of the pre-promo values - with preview, undo file and read-back."
     },
     {
       "name": "sparkx-ai-managed-audit",
-      "version": "1.0.1",
+      "version": "1.1.0",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["get_entity_metadata", "get_ads_perf", "get_operation_log"],
-      "scopes": ["amazon_sa_ads_configuration:read", "amazon_sa_performance_data:read", "amazon_sa_ads_logs:read"],
+      "mcp_tools": [
+        "get_entity_metadata",
+        "get_ads_perf",
+        "get_operation_log"
+      ],
+      "scopes": [
+        "amazon_sa_ads_configuration:read",
+        "amazon_sa_performance_data:read",
+        "amazon_sa_ads_logs:read"
+      ],
       "path": "sparkx-ai-managed-audit",
       "description": "Audit AI managed groups against a configurable success standard: deterministic 卓越/优秀/良好/一般/差 grading, plus per-group configuration recommendations (split, objective, target ACOS, personality, action space)."
     },
     {
       "name": "sparkx-manage-sa-labels",
       "version": "1.0.1",
+      "toolFamily": "sa",
       "required": false,
-      "mcp_tools": ["query_labels", "query_label_resources", "save_labels", "delete_labels", "manage_label_resources"],
-      "scopes": ["amazon_sa_label:write"],
+      "mcp_tools": [
+        "query_labels",
+        "query_label_resources",
+        "save_labels",
+        "delete_labels",
+        "manage_label_resources"
+      ],
+      "scopes": [
+        "amazon_sa_label:write"
+      ],
       "path": "sparkx-manage-sa-labels",
       "description": "Manage Amazon SA labels: browse or search labels, find one by name, read permissions, rules and schedule, create manual / rule / automatic labels, rename, change shops, visibility or owner, move children, and add, remove or replace campaign, keyword and ASIN associations. Not a keyword list, and labels are not a performance dimension."
+    },
+    {
+      "name": "sparkx-query-dsp",
+      "version": "1.0.0",
+      "toolFamily": "dsp",
+      "required": true,
+      "mcp_tools": [
+        "get_dsp_entity_metadata",
+        "get_dsp_perf",
+        "get_dsp_operation_log"
+      ],
+      "scopes": [
+        "amazon_dsp:read"
+      ],
+      "path": "sparkx-query-dsp",
+      "description": "Read Amazon DSP: advertiser, order (DSP campaign), line item, creative, audience, product, supply source, placement and deal - current configuration, performance over a date range, and change history. One advertiser per call, with its own permission (amazon_dsp:read). DSP orders and line items are not Sponsored Ads campaigns and ad groups."
     }
   ]
 }

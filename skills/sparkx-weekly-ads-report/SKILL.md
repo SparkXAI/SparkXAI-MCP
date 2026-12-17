@@ -7,7 +7,7 @@ description: >-
   Not for monthly/quarterly reports (use sparkx-monthly-ads-report / quarterly-ads-report, not yet built),
   nor for deep-dive analysis on a specific question (use the relevant analysis skill instead).
 metadata:
-  version: 1.1.8
+  version: 1.2.0
 ---
 
 # Weekly Ads Report
@@ -36,6 +36,63 @@ This skill does **not** map to a single MCP tool of its own — it orchestrates 
 > **Dependency — install these three base skills alongside this one:** `sparkx-query-ads-performance`, `sparkx-query-entity-metadata`, `sparkx-query-operation-log`. Skills install as sibling directories under your current agent's skills root (`.claude/skills/<name>/` for Claude Code; the equivalent root for other agents — see the installation notes in [README](../README.md)), which is exactly what the `../query-.../…` links above (and elsewhere in this doc) resolve against — if a base skill isn't installed there, those links won't resolve and this skill can't run. Install all three first.
 
 **Read those three SKILL.md files first** (parameter formats, field-naming rules, the Ratio Metric Display Rule) plus the index [`references/platform-notes.md`](references/platform-notes.md) and the topic file you need (auth flow, error handling, pagination, date-range limits, currency rules — shared by all three underlying tools). This document only covers logic specific to the weekly-report use case; it doesn't repeat what the three base skills already document.
+
+<!-- shared:run-cost -->
+## Before a wide run: say what it costs, and ask for the scope
+
+This skill can read a whole store, which on a large account is the difference between an answer
+and a run that burns the user's model budget. **How big the run is, is the user's call - never a
+default this skill picks.**
+
+**Ask once, with the other opening questions, before the first bulk pull.** Rank candidates by
+spend first so the options carry real numbers, then ask in one line:
+
+> {N} campaigns / {M} ASINs are in scope - all of it is roughly {K} tool calls. The top {n}
+> carry {p}% of the spend, the top {n2} carry {p2}%. Run all of it, one of those, or a set
+> you name?
+
+Show the shape of the spend rather than a threshold of your own: the user picks the line, and
+no cut-off is invented here.
+
+**Get the denominator right, or say you could not.** A page is at most 500 rows, so on a large
+store the first page is not the store. Take the total for the same scope and period from one
+aggregate call and use that as the denominator, then page the ranking in a stable order until
+the coverage you are quoting is actually reached. If you cannot get there, quote the coverage
+you did reach over the rows you saw - never present 80% of one page as 80% of the store.
+
+**Nobody to answer** - a scheduled or unattended run - is not permission to read everything, and
+it is the one place this skill does pick a line, because no one can be asked. Take the entities
+that carry the **first 80% of spend**, and say so in the **first lines** of the output: scope not
+confirmed, this run covers X% of spend over N of M entities, these parts were not looked at.
+An unconfirmed scope must never read as a complete picture. 80% is a convention, not a measured
+optimum - it is registered as an unvalidated threshold.
+
+**It is also the lowest-priority rule here.** A scope the user gave wins; so does a scope already
+confirmed in a hand-over file - a prep change log, a restore plan - which is reused as it stands and
+**never narrowed on this skill's own initiative**. The 80% fallback is for read-only analysis with no
+scope of its own. It never trims a restore list, never decides which writes happen, and never
+shrinks a set someone already confirmed.
+
+**Totals are not what gets narrowed.** Store and account totals stay store-wide, from one
+aggregate call; a report whose totals move with the scope is wrong. The scope decides only which
+entities get examined one by one. Either way, the report says what the run covered and what it left out.
+
+**A step this skill says must see every row still sees every row.** Where its own rules reject a
+pre-screen - a ranking that filters nothing in practice, a count, a total - that step is outside
+the scope question; narrow the rest around it.
+
+Four habits that cost nothing:
+
+- **Pull once per question, reuse it** - **within one analysis pass**, for history that cannot have
+  changed since you read it. Never reuse a snapshot where the point is what is true *now*:
+  monitoring the live window, the stale check before a write, the read-back after one, a resumed
+  step and an undo all re-read, every time, however recently the same window was pulled.
+- **Never loop a tool that takes a list.** One call with 200 ids, not 200 calls.
+- **Say each thing once.** Advice that is identical for every campaign in a group belongs to the
+  group, said once - repeating it per entity is the largest avoidable part of the output.
+- **Going past the agreed scope means coming back.** Say what is missing and what it would take;
+  never quietly widen it.
+<!-- /shared:run-cost -->
 
 ## Not this skill? Go here
 
@@ -286,7 +343,7 @@ Skip this call entirely when `compareBaseline=wow` (the default) — don't issue
 - `This week's ACOS > last week's ACOS × 1.5 AND this week's ACOS > 30%` → ACOS spike. **Step 2c/2d's `metrics` list doesn't include `ACOS` directly** — compute it per campaign as `Spend/Sales×100` from each period's own `Spend`/`Sales`. **When a campaign's `Sales = 0`**, its ACOS is undefined (division by zero), not "infinite" — exclude that campaign from the ACOS-spike rule entirely rather than computing a fabricated huge number (a zero-Sales, nonzero-Spend campaign is already caught by the high-spend/zero-orders rule above, so it isn't silently missed).
 - `This week's Impressions < last week's Impressions × 0.5` → impression collapse
 
-**b. Step 2f's change summary**, in two parts: **people** - every human change on budgets, bids, status and managed-group settings this week (these are what Step 6 correlates with); **machines** - the top 3 action categories (`actionType`/`operationType`, hourly `currentBudget` rows excluded) + the top 3 highest-spend-impact records (cross-reference that campaign's spend from Step 2c). This is a change record, not an anomaly verdict — present it as "what changed this week," not conflated with "anomaly detected."
+**b. Step 2f's change summary**, in two parts: **people** - every human change on budgets, bids, status and managed-group settings this week (these are what Step 6 correlates with); **machines** - the top 3 action categories (by the rows' `operationType`, shown as `operationTypeText` - rows carry no `actionType`; hourly `currentBudget` rows excluded) + the top 3 highest-spend-impact records (cross-reference that campaign's spend from Step 2c). This is a change record, not an anomaly verdict — present it as "what changed this week," not conflated with "anomaly detected."
 
 If neither part turns up anything notable, write "no significant anomalies this week."
 
@@ -387,7 +444,7 @@ Remember: **the section headers and labels below are structural placeholders (sh
 - 🔴 **{event type}**: {target} - {specific evidence}
 - 🟡 **{event type}**: ...
 
-Changes this week: people {M} ({brief list}); AI/automation {N}, hourly budget adjustments excluded ({brief breakdown by actionType})
+Changes this week: people {M} ({brief list}); AI/automation {N}, hourly budget adjustments excluded ({brief breakdown by operationType})
 
 ## 4. Top Changes
 
@@ -444,7 +501,8 @@ Output JSON schema:
 
 ## Data Boundaries
 
-- **Paid Sponsored Ads data only** — no DSP, no AMC
+- **Paid Sponsored Ads data only** — no DSP, no AMC. Amazon DSP is `sparkx-query-dsp`: if the
+  user wants it, report it beside this report, never inside its totals, ACOS or ROAS
 - **No year-over-year comparison** — YoY belongs at the monthly/quarterly report level
 - **No structural/share-of-spend deep analysis** — that's `sparkx-ads-structure-analysis`'s job
 - **Anomaly rules are a lightweight built-in version** — there's no independent deep-alerting subscription capability

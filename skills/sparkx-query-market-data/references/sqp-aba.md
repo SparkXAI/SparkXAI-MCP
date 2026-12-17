@@ -7,8 +7,8 @@ store for main-table rows, across all stores that collected the term for supplem
 market-wide.
 
 ⚠️ **Only Seller profiles in US, CA, UK, DE, FR, IT, ES and JP have data.** A Vendor profile or
-any other marketplace returns nothing - say it is out of coverage, never that the store has no
-demand. For ABA rank and top-3 clicked ASINs alone, a Vendor profile, a user without SQP
+any other marketplace is rejected with an invalid-parameters error - say it is out of coverage,
+never that the store has no demand. For ABA rank and top-3 clicked ASINs alone, a Vendor profile, a user without SQP
 permission, or a term the store has no SQP row for, use `get_aba_search_term_rank` instead (see
 "ABA without SQP" below).
 
@@ -43,8 +43,7 @@ somewhere else: the user, the store's own search-term report, `suggestedKeyword`
 
 `aggregate: false` (default) returns one row per week. `aggregate: true` sums the weeks and
 recomputes rates from the summed counts - **aggregated rows carry no ABA columns**. Weekly rows
-alone are not enough either: ABA needs weekly rows AND `factEntity: marketSearchQuery`. See the
-grain table under "ABA columns" below.
+alone are what ABA needs, on either grain. See the grain table under "ABA columns" below.
 
 ⚠️ **On an aggregated row, check `weekCount` against `marketWeekCount` before quoting a share.**
 `weekCount` is how many weeks this store had own-ASIN SQP data; `marketWeekCount` is how many
@@ -57,7 +56,7 @@ when it happens - relay that rather than presenting the ratio as a clean share.
 
 | Parameter | Rule |
 |---|---|
-| `searchQueries` + `searchQueryMatchType: exact` (default) | Case-insensitive exact match on whole terms, at most 1000. Omit for all terms (then the row cap decides) |
+| `searchQueries` + `searchQueryMatchType: exact` (default) | Case-insensitive exact match on whole terms, at most 1000. Omit for all terms (then paging decides, see "Paging") |
 | `searchQueryMatchType: contains` | Case-insensitive substring, so the root `shoe` matches `shoes` and `running shoe` |
 | `maxTermsPerRoot` | Only with `contains`: terms per root, ranked by search volume high to low. Default 100, max 300 |
 | `asins` | At most 500 own ASINs; omit for all |
@@ -78,8 +77,56 @@ they hand you a list. Three limits on `contains`:
 client-side and say you did.
 
 Row volume is terms x weeks (x ASINs for `marketAsinQuery`). Estimate before calling: a
-90-day window is 13 weeks, so 500 terms is already 6,500 rows. Narrow the terms or the window
-rather than relying on truncation.
+90-day window spans 13 to 14 weeks (aligned to whole weeks), so 500 terms is already about
+6,500 to 7,000 rows if every term has data every week, which is about seven pages at the default
+`limit` of 1,000 (fewer rows when weeks are missing, more with ASIN rows). Go by `hasNextPage`, not
+by this estimate. Narrow the terms or the window rather than paging through everything.
+
+## Paging
+
+Both tools return **at most 1,000 rows per call**. `limit` (1 to 1,000, default 1,000) is the page
+size and `offset` (default 0) is where the page starts in the full, ordered result.
+
+| Field | Meaning |
+|---|---|
+| `data.totalRows` | Rows in the full result. If the query itself hit the 100,000-row cap (`meta.truncated` and a truncation note), it is the capped count, not the real total |
+| `data.limit` / `data.offset` | The page that was returned |
+| `data.hasNextPage` | More rows exist after this page |
+| `data.nextOffset` | The `offset` of the next page; null on the last page |
+
+⚠️ **A page with `hasNextPage: true` is not the answer.** `meta.truncated` is true on it too, and
+a note starting with `INCOMPLETE RESULT` is near the top of the notes (on `get_market_search_perf`
+an SP-API authorization note can come before it) - but rely on `data.hasNextPage`, not on where
+the note is. Before quoting a total, a ranking, a trend or a "top" term, either read every page -
+repeat the **same** call with only `offset` set to `nextOffset`, until `hasNextPage` is false - or
+narrow the terms and the dates so the result fits one page. Never describe the first page as
+"all the terms".
+
+`meta.truncated` has two sources on `get_market_search_perf`: more pages exist, and the query
+itself hit its 100,000-row cap. They can both be true. When the `INCOMPLETE RESULT` note says the
+query hit its row cap, even the last page is not the full result (and `totalRows` is only the
+capped count): narrow the terms or the dates.
+
+- **Order decides what page 1 holds.** On `get_market_search_perf` the default order is
+  `startDate` ascending for weekly rows, so page 1 is the earliest weeks, not the most important
+  terms; aggregated rows default to `myBrandImpressionCount` descending (`marketOnly` aggregated
+  rows: `searchVolume` descending). When the user wants the biggest or best terms, pass `orderBy`
+  (for example `myBrandImpressionCount` descending) and say the list is a top-N. Every order has
+  fixed tie-breakers, so paging never repeats or skips a row while the data does not change.
+- Every page re-runs the query. `get_market_search_perf` looks ABA up only for the rows on the
+  page; `get_aba_search_term_rank` still reads the ABA tables for all requested terms and weeks
+  and only then cuts the page, so a smaller `limit` returns fewer rows but does not make the
+  lookup cheaper - narrow the dates or split the terms for that.
+- If a paged `get_market_search_perf` call fails with a "retry the same request" error (the
+  market-level rows could not be loaded), repeat it with the same `offset`; do not skip ahead.
+- `missingWeekEnds`, `termsWithoutData` and `termMatches` describe the whole request, and are the
+  same on every page. The ABA-match note and the low-sample note are based only on the rows on
+  that page, while the market-supplement counts are taken before paging.
+- `get_aba_search_term_rank` has no `orderBy`: rows come in the requested term order, then week
+  ascending, and page the same way. At most 500 terms x 14 weeks = 7,000 rows, which is seven
+  pages at the default `limit` of 1,000.
+- `get_peer_benchmark` pages differently (`page` / `pageSize`, `meta.hasNextPage`); see its own
+  reference. Do not mix the parameters up.
 
 ## Rates, and the three click-through rates
 
@@ -124,21 +171,30 @@ evidence that nothing sold. Judge sales from the counts.
 
 ### Which pulls carry them
 
-ABA is attached to **weekly `marketSearchQuery` rows only**. Ask for the wrong grain and the
-columns are simply absent - which reads like "this market has no ABA data" and is not.
+ABA is attached to **weekly rows only** (`aggregate: false`), on both grains. Ask for aggregated
+rows and the columns are simply absent - which reads like "this market has no ABA data" and is
+not.
 
 | `factEntity` | `aggregate` | ABA columns |
 |---|---|---|
-| `marketSearchQuery` | `false` | **Yes** |
+| `marketSearchQuery` | `false` | **Yes** (supplemented market rows and `marketOnly` rows too) |
 | `marketSearchQuery` | `true` | No - aggregated rows carry none |
-| `marketAsinQuery` | either | **No - never** |
+| `marketAsinQuery` | `false` | **Yes** |
+| `marketAsinQuery` | `true` | No - aggregated rows carry none |
 
-`marketAsinQuery` is the ASIN x term grain, and it carries no ABA at all. A run that needs both
-the per-ASIN view and ABA makes **two calls**: `marketAsinQuery` for the products and
-`marketSearchQuery` (weekly) for the demand side, over the same weeks.
+`marketAsinQuery` is the ASIN x term grain, so the same term and week appears on every ASIN row
+and its ABA values repeat on each of them. Read ABA once per term and week and never sum it
+across ASIN rows.
 
 The response carries `abaStatus` at the data level (`INCLUDED` when ABA was attached). Read it
 before reporting coverage instead of inferring coverage from the rows.
+
+`abaStatus: UNAVAILABLE` means the ABA lookup could not finish, so the ABA columns are absent
+while every SQP column is complete. The usual cause is looking up ABA for very many terms
+running past its 55-second budget, but any lookup error ends in the same status, so the status
+alone does not say which. It is **not** "this market has no ABA data": repeat the query with a
+shorter date range or fewer terms (a page holds at most 1,000 rows, so paged calls rarely hit
+the budget), and if it still comes back `UNAVAILABLE`, say the ABA columns could not be loaded.
 
 ### The fields
 
@@ -188,6 +244,7 @@ competitor. Reporting an own-brand ASIN as a competitor is the mistake this prev
 | Needs | `sqp:read` and `MCP_tool_SQP_ABA` | `amazon_sa_performance_data:read` only |
 | Profile | Seller only | Seller or Vendor; it only decides the marketplace |
 | Terms | any term with an SQP or market row | any term ABA lists, up to 500 exact terms |
+| Rows per call | up to 1,000 per page, see "Paging" | up to 1,000 per page, see "Paging" |
 | Returns | SQP columns plus ABA columns on weekly rows | ABA columns only, weekly |
 | Does not return | - | search volume, impressions, clicks, purchases, SQP brand shares (the top-3 ASINs' ABA click and conversion shares are returned) |
 

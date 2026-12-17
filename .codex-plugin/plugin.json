@@ -1,7 +1,7 @@
 {
   "name": "sparkx-ai-mcp",
-  "version": "1.4.3",
-  "description": "Amazon Sponsored Ads intelligence for AI agents: query advertising data, manage AI managed groups, create SP/SB/SD campaigns and portfolios, and edit supported live ad entities.",
+  "version": "1.5.0",
+  "description": "Amazon Sponsored Ads intelligence for AI agents: query advertising data, manage AI managed groups, create SP/SB/SD campaigns and portfolios, and edit supported live ad entities. Also reads Amazon DSP (read-only).",
   "author": {
     "name": "SparkX AI"
   },
@@ -11,6 +11,7 @@
   "keywords": [
     "amazon-ads",
     "sponsored-ads",
+    "amazon-dsp",
     "advertising",
     "acos",
     "roas",
@@ -28,8 +29,8 @@
   },
   "interface": {
     "displayName": "SparkX AI MCP",
-    "shortDescription": "Analyze and manage Amazon Sponsored Ads with SparkX AI.",
-    "longDescription": "Query Amazon Sponsored Ads performance, entity metadata, and operation logs; manage AI managed groups; create SP, SB, or SD campaigns and portfolios; and edit supported live campaign, keyword, target, and product-ad settings through SparkX AI MCP.",
+    "shortDescription": "Analyze and manage Amazon Sponsored Ads, and read Amazon DSP, with SparkX AI.",
+    "longDescription": "Query Amazon Sponsored Ads performance, entity metadata, and operation logs; manage AI managed groups; create SP, SB, or SD campaigns and portfolios; and edit supported live campaign, keyword, target, and product-ad settings through SparkX AI MCP. Also read Amazon DSP advertisers, orders, line items and creatives: configuration, performance and change history.",
     "developerName": "SparkX AI",
     "category": "Data & Analytics",
     "capabilities": [

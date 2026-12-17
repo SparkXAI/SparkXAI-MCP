@@ -183,6 +183,13 @@ Valid values:
 | Bid adjustment setting | Bid Adjustment Setting |
 | AI group setting changed | AI Group Setting changed |
 
+**`actionType` is a filter only - result rows have no `actionType` column.** The server expands each
+value into the `operationType` values it covers, and the rows carry those finer values: a `Budget Increased` filter returns rows whose `operationType` is
+`DailyBudget Increased`. Count and group on the rows' own `operationType` (show `operationTypeText`)
+and never match an `actionType` value against `operationType` - that matches nothing and quietly
+returns 0. Before counting, check the result is whole - no pages left (`hasNextPage`) and not
+`truncated` - and remember any `actionType` filter leaves out managed-group logs.
+
 ### operationType
 
 Operation type filter (fine-grained). More precise than `actionType`. Always pass an object with explicit `operator` and `values`:

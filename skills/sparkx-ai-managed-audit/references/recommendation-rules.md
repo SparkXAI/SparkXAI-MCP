@@ -380,11 +380,11 @@ produces advice nobody can execute, which is worse than saying nothing.
 |---|---|---:|:-:|:-:|:-:|
 | 按表现调价 | `bidPerformanceStatus` | 181 | Y | Y | **N** |
 | ACOS 优先模式 | `bidPerformanceStrictAcosStatus` | — *(subordinate)* | Y | Y | **N** |
-| 广告位调价 | `bidAdPlaceStatus` | 19 | Y | **N** | **N** |
+| 广告位调价 | `bidAdPlaceStatus` | 19 | Y | Y | **N** |
 | 竞价范围 | `bidRangeStatus` (+ `bidRangeType` / `bidRange`) | — | Y | Y | **N** |
 | B2B 调价 | `bidAmazonBusinessStatus` | — *(no rule)* | Y | **N** | **N** |
 | B2B 竞价范围 | `btbRangeStatus` (+ `btbMin` / `btbMax`) | — *(subordinate to B2B)* | Y | **N** | **N** |
-| 分时调价 | `bidDaypartStatus` | 2 | Y | Y *(Rule only, no AI)* | **N** |
+| 分时调价 | `bidDaypartStatus` | 2 | Y | Y | **N** |
 | 按表现调预算 | `budgetDynamicStatus` | 17 | Y | Y | **N** |
 | 预算重新分配 | `budgetRedistributeStatus` | — | Y | Y | **Y** |
 | 分时预算 | `budgetDaypartStatus` | 13 | Y | Y | **N** |
@@ -399,8 +399,7 @@ produces advice nobody can execute, which is worse than saying nothing.
 not exist on SD — omit it entirely, and say the group is SD so the short section is not read as an
 oversight.
 
-**SB has no 定向暂停, 暂停商品, 暂停广告活动和广告组, or 广告位调价**, and its 分时调价 runs in Rule
-mode only. Skip those rows for an SB group.
+**SB has no 定向暂停, 暂停商品, or 暂停广告活动和广告组.** Skip those rows for an SB group.
 
 Source: `sparkx-edit-ai-group`'s
 [`action-space-matrix.md`](../../sparkx-edit-ai-group/references/action-space-matrix.md). That file is

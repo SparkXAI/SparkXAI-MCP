@@ -292,6 +292,10 @@ Skills 在本仓库 [`skills/`](../skills/) 目录，分两类：
 
 从仓库检出或 ZIP 安装时，**递归复制整个 Skill 目录**，不要只下载 `SKILL.md`。安装后对照源目录验证所有文件，包括 `references/` 和确实随该 Skill 发布的 `scripts/`。新版无脚本的这两个 Skill 必须分别包含 `sparkx-sqp-insight/references/data-sources.md` 和 `sparkx-category-scorecard/references/data-contract.md`。升级时整目录替换，不把旧脚本或说明留在生效目录；缺文件就报安装不完整并重新安装。MCP 连通不代表 Skill 已装完整。
 
+必装 / 可选按**工具族**划分：用哪个工具族，就装哪个工具族的必装 Skills。
+
+#### Sponsored Ads
+
 **必装（8 个）**——覆盖基础查询、托管组管理、SP Campaign 创建和广告实体编辑：
 
 - `sparkx-query-ads-performance` — 广告效果查询
@@ -323,6 +327,12 @@ Skills 在本仓库 [`skills/`](../skills/) 目录，分两类：
 - `sparkx-promo-monitor` — 大促中盯盘
 - `sparkx-promo-reset` — 大促后配置复位
 - `sparkx-ai-managed-audit` — AI 托管组诊断：按可配置的成功标准给托管活动评级
+
+#### Amazon DSP
+
+**必装（1 个）**——使用 DSP 工具时安装（需要 `amazon_dsp:read`，与 Sponsored Ads 权限分开）：
+
+- `sparkx-query-dsp` — 查询 DSP 广告主、订单、line item、创意、受众、商品、供应来源、广告位和 Deal 的配置、效果和变更记录
 
 按你的助手选安装方式：
 

@@ -135,7 +135,7 @@ settings in the action space")= 展开细项。下表按 UI 分组给出 **UI �
 
 | UI 中文 | UI English | 字段族 |
 |---|---|---|
-| 广告位调价 | Adjust placement bids | bidAdPlaceStatus (SP only; SD/SB: skip) |
+| 广告位调价 | Adjust placement bids | bidAdPlaceStatus (SP/SB; SD: skip) |
 | B2B 调价 | Amazon Business Bid Adjustment | bidAmazonBusiness |
 | 分时调价 | Bid dayparting | bidDaypart |
 | 按表现调价 | Optimize base bids | bidPerformance |

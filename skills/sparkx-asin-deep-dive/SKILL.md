@@ -10,7 +10,7 @@ description: >-
   negatives or harvest decisions use sparkx-search-term-diagnosis.
   For store-, category- or brand-level SQP analysis use sparkx-sqp-insight.
 metadata:
-  version: 1.0.2
+  version: 1.1.0
 ---
 
 # ASIN Deep Dive

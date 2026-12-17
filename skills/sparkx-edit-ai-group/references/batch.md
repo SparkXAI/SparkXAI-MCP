@@ -55,6 +55,13 @@ Everything inside `request`; **Flat** operation params go in `batchParams`,
 - **Flat** ops -> `batchParams`: `STATUS`, `BUDGET`, `TARGET_TYPE`, `ACOS`, `ROAS`,
   `TARGET_HARVEST`, `DYNAMIC_BUDGET`, `CAMPAIGN_NAME_SIGN`, `AI_PERSONALITY`.
 - **Action-space** ops -> `aiActionSettings` / `aiAutomation`: `BID_OPTIMIZATION`, `STRUCT_OPTIMIZATION`, `BUDGET_DAYPART`, `BUDGET_DYNAMIC_ACTION`, `BUDGET_REDISTRIBUTE`.
+  - **`BID_OPTIMIZATION` on SB** also takes the placement switches (`bidAdPlaceStatus`,
+    `bidAdPlaceRangeStatus`, `tos`/`pdp`/`ros` bounds) and `bidDaypartStatus`, the same as SP.
+  - **`BID_OPTIMIZATION` can turn ACOS priority mode on but not off.**
+    `bidPerformanceStrictAcosStatus=1` works for SP and SB ids. `bidPerformanceStrictAcosStatus=0`
+    rejects the whole batch, because the downstream batch would drop the `0` and still report
+    success. To turn it off, edit each group on its own with `save_sp_sb_ai_managed_group` in edit
+    mode (`aiGroupId` + `aiActionSettings.bidPerformanceStrictAcosStatus=0`).
   - **Target-switch operations (SP/SB):** `TARGET_HARVEST_ACTION`
     (`aiActionSettings.targetHarvestStatus`, `0`/`1`/`2`) and `TARGET_PAUSED_ADD`
     (`aiActionSettings.targetPausedAddStatus`, `0`/`1`, **SP groups only**) are accepted, but only as a
@@ -139,7 +146,7 @@ The containers differ, but the mutual-exclusion rules do not: never send both
     A wrong-tool/wrong-type call is rejected (`campaignType must be sponsoredProducts or
     sponsoredBrands`), but split by `campaignType` from metadata first.
 - Support still follows the ad type - see [`action-space-matrix.md`](action-space-matrix.md)
-  (SB has no AI BidDaypart; `budgetRedistribute`/`bidAmazonBusiness` are `noRule`).
+  (`budgetRedistribute`/`bidAmazonBusiness` are `noRule`).
 - **Word-list fields are unsupported:** do not use `BRAND_TARGET` or send branded,
   non-branded, competitor, negative-target blacklist, or target-harvest blacklist
   fields, even if the routed schema still exposes them.

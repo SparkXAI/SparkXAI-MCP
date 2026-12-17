@@ -57,6 +57,10 @@ boundaries"). So:
 
 ## b. Delivery blockers
 
+The end-date rows below run by default - they come from a call check c already makes. **The
+"Recent pauses" row is off unless the user asks for it**: three more operation-log queries for a
+ secondary signal (SKILL.md Step 2).
+
 Things that stop spend on the event regardless of budget.
 
 | What | How | Flag when |
@@ -92,7 +96,7 @@ decision: money moved between them. Ask once about the pair, not about each half
 
 | Flag | When |
 |---|---|
-| **Blocker** | `portfolioEndDate` before the event end; the cap is already used up; or, at normal pace, it runs out before the warm-up starts - report it first, before anything else, and offer to raise it now (push-plan section 8) |
+| **Blocker** | `portfolioEndDate` before the event end; the cap is already used up; or, at normal pace, it runs out before the warm-up starts - report it first, before anything else, with the shortfall and the day it binds. Do not raise it as part of the plan: a raise is the user's own decision and needs its own yes (push-plan section 8) |
 | **Warning** | Need until the event ends > cap. Say on which day it would bind |
 
 A portfolio cap stops every campaign in it. Raising it is `portfolio + updateBudget` in
@@ -221,6 +225,8 @@ estimate. If the store did not run ads then, say so.
 
 ## f. Product lines
 
+**Off unless the user asks.** No later step reads this - it is reporting only (SKILL.md Step 2).
+
 The view customers ask for ("按产品线给我大促建议").
 
 - `get_ads_perf`, `factEntity: productAd`, `select: ["productLine.productLineParentName_"]`,
@@ -238,6 +244,9 @@ The view customers ask for ("按产品线给我大促建议").
   which grouping was used.
 
 ## g. Brand, non-brand and competitor terms
+
+**Runs over the agreed analysis set, not the whole store.** Search terms are the largest table
+this skill touches; six later rules depend on this check, so it is scoped rather than skipped.
 
 Different traffic, different jobs: brand terms are defended, non-brand terms bring new customers
 at a lower return, competitor terms have to prove themselves.

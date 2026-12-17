@@ -98,6 +98,9 @@ the same `amazonAssetId` appears once per version - carrying `amazonAssetId`, `v
 - Optional filters: `keyword` (asset name) and `status` (`ACTIVE` / `ARCHIVED`) take a single
   value each; `assetSubType` and `fileType` accept several. No other filter key is accepted;
   an unknown one (for example `assetType`) is rejected.
+- `fileType` is a file format such as `PNG`, `JPG_JPEG`, `MP4`, `GIF`; `assetSubType` is a sub
+  type such as `LOGO`, `PRODUCT_IMAGE`, `LIFESTYLE_IMAGE`. `IMAGE` and `VIDEO` are `assetType`
+  values, not valid for either filter; the call is rejected with an `invalid_params` error.
 
 ## `sdAudience`
 

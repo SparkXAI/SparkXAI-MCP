@@ -561,7 +561,7 @@ both - say so if it happens.
 | Group total budgets | The day before the group's first schedule phase starts (the warm-up phase when it has one, else the event phase) | Takes effect immediately and stays until restored |
 | Other direct group settings (turning AI on, an SD group's goal or target) | The same day as the group totals: the day before the warm-up start, else the eve | Take effect immediately and stay until the reset restores them |
 | A same-day goal / target change (a schedule cannot start today - error-handling.md) | Today, right after the user's yes | The only way to cover today; logged for the reset |
-| Portfolio caps | **As soon as the user says yes** when the cap would bind before or during the warm-up; otherwise before the day it would bind | A cap that runs out stops every campaign in the portfolio, and the eve may be too late |
+| Portfolio caps | **Only on the cap's own yes** - never on the yes that approved the plan or a table of rows. Once that answer names the portfolio and the amount: at once when the cap would bind before or during the warm-up; otherwise before the day it would bind | A cap that runs out stops every campaign in the portfolio, and the eve may be too late |
 | Campaign budgets, bids, top of search | By the table below | Take effect immediately; a week of event-level bids on normal traffic wastes money |
 | Budgets for later day roles | By the monitor, from prep's `planned` rows (`targetDate`): raises at the day's last check (21:00), decreases at a day-switch check at 00:05-00:30 | A direct write cannot be dated and takes effect at once; prep writes only the first day's budgets and records the rest as the plan |
 

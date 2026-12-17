@@ -15,7 +15,7 @@ description: >-
   For targeted SQP diagnosis use sparkx-sqp-insight;
   for performance and peer ranges in a specified category use sparkx-category-scorecard.
 metadata:
-  version: 1.0.5
+  version: 1.1.0
 ---
 
 # Query Market and Peer Data
@@ -36,10 +36,21 @@ For Benchmark, pass `profileId` as a positive JSON integer. An array is accepted
 is that same authorized ID. Start at `page: 1` with `pageSize` from 1 to 10,000 (default 1,000).
 While `meta.hasNextPage` is true, increment only `page` to read the remaining rows.
 
+`get_market_search_perf` and `get_aba_search_term_rank` page differently: each call returns at
+most **1,000 rows** (`limit` 1 to 1,000, default 1,000; `offset`, default 0). **The first page is
+not the answer.** When `data.hasNextPage` is true - `meta.truncated` is then true as well, and a
+note starting with `INCOMPLETE RESULT` sits near the top of the notes - repeat the same call with
+`offset` set to `data.nextOffset`, and keep going until `hasNextPage` is false, before you quote a
+total, a ranking, a trend or a "top" term. Or narrow the terms and the dates so the result fits
+one page. Only `offset` changes between calls. If the note says the query also hit its row cap,
+even the last page is not the full result. Details in
+[`references/sqp-aba.md`](references/sqp-aba.md), "Paging".
+
 **`get_market_search_perf` and `get_peer_benchmark` sit behind their own permissions, and
 neither is the ads-performance one.** A token that reads ad performance cannot necessarily read
-either of these, so a failure here is an authorization gap, not a bad query - name the missing
-one instead of retrying. `get_aba_search_term_rank` is the exception: it uses the
+either of these, so a permission failure here is an authorization gap, not a bad query - name the
+missing one instead of retrying. A `service_unavailable` error whose text says to retry the same
+request is not a permission failure: repeat the call with the same `offset`. `get_aba_search_term_rank` is the exception: it uses the
 ads-performance scope and has no menu permission.
 
 | Tool | Token scope | Menu permission |
@@ -78,7 +89,7 @@ If `get_ads_perf` is there but another tool this skill needs is not, the connect
 
 Many real questions need the account first. Find the terms, campaigns or categories worth
 asking about with `get_ads_perf` / `get_entity_metadata`, then bring only those here. Pulling
-the whole market and filtering afterwards is slow and usually hits the row cap.
+the whole market and filtering afterwards is slow and runs to many pages.
 
 ## What both tools share
 
@@ -102,9 +113,10 @@ for can also come back empty - so report it as "no data returned; tenant onboard
 confirmed" and name what would settle it, rather than asserting either "not onboarded" or "no
 demand" (`references/sqp-aba.md`, "Coverage limits").
 
-**ABA columns come only from weekly `marketSearchQuery` rows.** `marketAsinQuery` carries none,
-and neither does any aggregated row, so a run that needs both the per-ASIN view and ABA makes two
-calls. The field names and the `abaStatus` flag are in `references/sqp-aba.md`. For ABA on named
+**ABA columns come only from weekly rows** (`aggregate: false`), on both grains; aggregated rows
+carry none. On `marketAsinQuery` the same term and week repeats on every ASIN row, so its ABA
+values repeat too: read them once per term and week and never sum them. The field names and the
+`abaStatus` flag are in `references/sqp-aba.md`. For ABA on named
 terms without SQP, use `get_aba_search_term_rank`; it returns ABA columns only, and its
 `termsWithoutData` (terms ABA does not list) and `missingWeekEnds` (weeks with no ABA data) must be
 relayed as "no ABA rank" and "data unavailable", never as a low rank or zero.

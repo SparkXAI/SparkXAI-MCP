@@ -11,7 +11,7 @@ description: >-
   save_sp_sb_ai_managed_group (edit mode). Not for creating a group (use sparkx-create-ai-group)
   or deleting one (use sparkx-delete-ai-group).
 metadata:
-  version: 1.2.9
+  version: 1.3.0
 ---
 
 # Edit AI Managed Group
@@ -96,15 +96,17 @@ one, and whether it's a **target value** or an **increase**:
 > once the meaning is fixed.
 
 **"bid / adjust bid" / "调价 / 出价 / 竞价"** - candidate meanings (field differs by ad
-type/path, look it up after): 按表现调竞价 · 广告位调价 (SP only) · 竞价范围 (min/max) ·
-分时调价 (on SB this is Rule/RBA-only; MCP can **read and explain** the retained Rule
-configuration through `get_entity_metadata`, but cannot edit it - if that's the intent on
-an SB group, show the current setup when useful, point the user to the platform for changes,
-and do **not** build write params). Also **ACOS 优先模式 / strict ACOS / ACOS priority**
-(`bidPerformanceStrictAcosStatus`) is a sub-switch of 按表现调价 - **SP only, with strict
-preconditions** (`targetType=2` + `bidPerformanceStatus=1` + an AI personality of at
-least `3` on 按表现调价 - group-level `aiPersonality` on legacy accounts,
-`bidPerformanceAiPersonality` where personality is per action space, see [`references/ai-personality.md`](references/ai-personality.md)) and a
+type/path, look it up after): 按表现调竞价 · 广告位调价 (SP/SB) · 竞价范围 (min/max) ·
+分时调价 (SP/SB, AI or Rule mode; MCP can switch a rule to AI but cannot write a Rule-mode
+configuration - it can **read and explain** the retained Rule setup through
+`get_entity_metadata`, so for Rule changes show the current setup when useful and point the
+user to the platform). Also **ACOS 优先模式 / strict ACOS / ACOS priority**
+(`bidPerformanceStrictAcosStatus`) is a sub-switch of 按表现调价 - **SP and SB; saving it
+checks no other setting** (not `targetType`, not `bidPerformanceStatus`, not personality),
+but it only takes effect with `bidPerformanceStatus=1` in AI mode, and the page also says it
+needs an AI personality of at least `3` on 按表现调价 (unverified for SP and SB) -
+group-level `aiPersonality` on legacy accounts,
+`bidPerformanceAiPersonality` where personality is per action space, see [`references/ai-personality.md`](references/ai-personality.md). It is a
 real tradeoff; see [`references/coupling-rules.md`](references/coupling-rules.md). Ask which one.
 
 **"off / pause / stop" / "关掉 / 关闭 / 暂停 / 停"** - three very different things:
@@ -459,9 +461,7 @@ NOT "deleted". Passing it back would silently archive the schedule.
   `templateId` - the batch operation runs and the template is ignored.
 - **Cross-type apply is supported and sanitized for you.** A template isn't bound to an ad
   type; applying an SP template to an SB group zeroes the template's SP-only fields
-  (`bidAmazonBusinessStatus`, `btb*`, `bidDaypartStatus`,
-  `bidPerformanceStrictAcosStatus`, `bidAdPlace*`, `tos`/`pdp`/`ros` bounds,
-  `structPause*`) rather than failing. This holds when you also send `aiActionSettings`:
+  (`bidAmazonBusinessStatus`, `btb*`, `structPause*`) rather than failing. This holds when you also send `aiActionSettings`:
   the template's values are merged in and sanitized, and only SP-only switches **you** turn
   on go through the SB compatibility check (an enabled one fails the whole call). Tell the
   user which parts of the template won't carry over (the response summary lists the switches

@@ -3,11 +3,12 @@ name: sparkx-query-operation-log
 description: >-
   Query SparkX AI platform operation logs: user and AI action history on ad entities.
   For tracking change history, auditing operations, troubleshooting issues.
+  Sponsored Ads (SP / SB / SD) only - for Amazon DSP use sparkx-query-dsp.
   Keywords: operation log, change history, who changed what, bid adjustment records,
   budget adjustment, AI auto-adjustment, pause/enable records, operation audit,
   modification timeline, ad adjustment log
 metadata:
-  version: 1.3.11
+  version: 1.4.0
 ---
 
 # Query Operation Log Skill
@@ -234,7 +235,7 @@ bid range or rule configuration as proof of the ceiling or trigger that applied 
 | changeBy | object | No | — | Operator filter (see below) |
 | changeField | string | No | — | **Exact** raw `changeField` value, e.g. `servingStatus` or `dailyBudget` — the same string the response rows carry, so read one off a row and feed it back. Exact match, not a prefix or pattern. **Requires explicit `entities` that exclude `aiGroup`**; a blank string is rejected. Narrower than `operationType`: it targets the field that changed rather than the kind of change |
 | operationSources | array[string] | No | — | Channel filter: `PAGE` / `MCP` / `FEISHU`, case-insensitive. Omit it or pass `[]` for no filter. **Read "`operationSources` - the channel filter" below before using it**: it behaves very differently on ad logs and managed-group logs, and two of the three values currently return nothing |
-| actionType | object | No | — | Action type filter — coarse-grained (see below). `operator` is `IN` or `NOT_IN`; values are case-insensitive. Any value skips managed-group logs. ⚠️ **Only use values from the [actionType enum table](references/field-reference.md#actiontype)** — do not invent or guess values |
+| actionType | object | No | — | Action type filter — coarse-grained (see below). `operator` is `IN` or `NOT_IN`; values are case-insensitive. Any value skips managed-group logs. **Filter only - rows carry no `actionType`**; count and group on their `operationType`. ⚠️ **Only use values from the [actionType enum table](references/field-reference.md#actiontype)** — do not invent or guess values |
 | operationType | object | No | — | Operation type filter — fine-grained (see below). `operator` is `IN` or `NOT_IN`, e.g. `{"operator": "NOT_IN", "values": ["Campaign Label Changed"]}`; values are case-insensitive. Any value skips managed-group logs. ⚠️ **Only use values from the [complete operationType table](references/field-reference.md#complete-operationtype-values-by-entity)** — do not invent or guess values |
 
 > **Recommended strategy**: when unsure which exact `operationType` values to use, first query with `actionType` (coarse-grained) to explore results and identify the specific `operationType` values appearing in the returned rows, then follow up with `operationType` (fine-grained) for precise filtering.
@@ -494,6 +495,52 @@ recorded under a user's email anyway (see [`field-reference.md`](references/fiel
 changeBy). Keep rows whose `changedBy`
 is an email or `Manual` (`Amazon Console` is a source, not a person), and whose `changeField` is `dailyBudget` - in AI
 managed groups, AI's hourly `currentBudget` rows also land under `Budget Increased`.
+
+<!-- shared:evidence-per-source -->
+## When one answer covers more than one source
+
+Some empty results are the server telling you part of a query never ran, so read the status, hint
+and limitation fields a response carries before you answer. But when an answer spans two tools -
+DSP and Sponsored Ads, or a change log and the performance around it - **the tool you did not call
+returns nothing at all**: no hint, no status, no limitation code. You are the only record of it.
+
+- **Report each source on its own.** Four situations must read differently:
+  - **Not queried** - say so, or query it. Never fill its cells as if it had answered.
+  - **Queried, failed** - an error, a missing permission or scope, a timeout. Name the reason,
+    and quote `requestId` when the response has one. It is not "no data" and not zero.
+  - **Queried, partial** - a status of `incomplete`, a hint saying part of the query was not
+    read, pages left unread (`hasNextPage` still true, or a reported total larger than the rows
+    you read), a `truncated` flag, or some requested stores, advertisers or date windows missing
+    or failed. Report what came back as partial **even when no rows came back**: an incomplete
+    empty result is not an empty result. Never present the subset as the requested scope - the
+    earliest, latest, largest or total of the pages you read is only that of those pages.
+    This does not mean paging to the end when the question is already answered exactly: a count
+    the tool reports as exact, or a top N the server ranked over the whole requested scope, is the
+    full answer. A total over detail rows, or the earliest entry in a newest-first log, still needs
+    every page.
+  - **Queried, complete** - the answer, scoped to what the tool returned. Within it:
+    - **A returned zero is a real zero unless the field's documentation says otherwise.** Show
+      a measured `0` and a count of 0 the tool reports under its own rules for when a count is
+      exact. Some fields return `0` for "not available", "not populated" or a ratio with
+      nothing to divide: check the field's notes before reading a `0` as measured, and never
+      report such a placeholder as a value.
+    - **A row that did not come back is not a zero row.** Never fill its metrics with 0; say no
+      row was returned.
+    - **No matching record does not prove nothing happened.** "0 matching records" and "none
+      recorded" are right; "nothing was changed" is not, unless the source vouches for its history
+      being complete - DSP change logs never do.
+- **The earliest record returned is not the first ever.** It is the earliest the source returned
+  for the window you queried, and older history may be out of reach: Sponsored Ads change logs look
+  back at most 15 months, and DSP change logs never vouch for completeness, even after the last
+  page. Call it "the earliest change recorded in <window>". Never present it as the first change,
+  and never label a before/after built on it as "before/after the first change" - if you compare
+  around it, say it is around the earliest recorded change, which may not be the first.
+- **Never let two causes share one blank.** A single "N/A" across sources hides which one came back
+  empty, which failed and which was never asked.
+- **A missing anchor blanks only its own side.** When a value other figures hang on - a first change
+  date, a baseline window - cannot be established for one source, leave that source's derived
+  figures empty and say why. Never borrow the other side's anchor to fill the window.
+<!-- /shared:evidence-per-source -->
 
 ## Notes
 

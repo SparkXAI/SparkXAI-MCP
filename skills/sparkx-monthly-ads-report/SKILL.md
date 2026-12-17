@@ -10,7 +10,7 @@ description: >-
   quarterly/QBR-level strategic review (use quarterly-ads-report, not yet built).
   For a specified category's performance and peer comparison use sparkx-category-scorecard.
 metadata:
-  version: 1.2.6
+  version: 1.3.0
 ---
 
 # Monthly Ads Report
@@ -41,6 +41,63 @@ This skill does **not** map to a single MCP tool of its own — it orchestrates 
 **Read those three SKILL.md files first** (parameter formats, field-naming rules, the Ratio Metric Display Rule) plus the index [`references/platform-notes.md`](references/platform-notes.md) and the topic file you need (auth flow, error handling, pagination, date-range limits, currency rules — shared by all three underlying tools). This document only covers logic specific to the monthly-report use case; it doesn't repeat what the three base skills already document.
 
 This skill shares its overall shape with [sparkx-weekly-ads-report](../sparkx-weekly-ads-report/SKILL.md) (same underlying tools, same output-language and multi-store discipline) but goes deeper: AdGroup-level granularity, structural share analysis, product and keyword analysis, and a MoM+YoY baseline instead of WoW.
+
+<!-- shared:run-cost -->
+## Before a wide run: say what it costs, and ask for the scope
+
+This skill can read a whole store, which on a large account is the difference between an answer
+and a run that burns the user's model budget. **How big the run is, is the user's call - never a
+default this skill picks.**
+
+**Ask once, with the other opening questions, before the first bulk pull.** Rank candidates by
+spend first so the options carry real numbers, then ask in one line:
+
+> {N} campaigns / {M} ASINs are in scope - all of it is roughly {K} tool calls. The top {n}
+> carry {p}% of the spend, the top {n2} carry {p2}%. Run all of it, one of those, or a set
+> you name?
+
+Show the shape of the spend rather than a threshold of your own: the user picks the line, and
+no cut-off is invented here.
+
+**Get the denominator right, or say you could not.** A page is at most 500 rows, so on a large
+store the first page is not the store. Take the total for the same scope and period from one
+aggregate call and use that as the denominator, then page the ranking in a stable order until
+the coverage you are quoting is actually reached. If you cannot get there, quote the coverage
+you did reach over the rows you saw - never present 80% of one page as 80% of the store.
+
+**Nobody to answer** - a scheduled or unattended run - is not permission to read everything, and
+it is the one place this skill does pick a line, because no one can be asked. Take the entities
+that carry the **first 80% of spend**, and say so in the **first lines** of the output: scope not
+confirmed, this run covers X% of spend over N of M entities, these parts were not looked at.
+An unconfirmed scope must never read as a complete picture. 80% is a convention, not a measured
+optimum - it is registered as an unvalidated threshold.
+
+**It is also the lowest-priority rule here.** A scope the user gave wins; so does a scope already
+confirmed in a hand-over file - a prep change log, a restore plan - which is reused as it stands and
+**never narrowed on this skill's own initiative**. The 80% fallback is for read-only analysis with no
+scope of its own. It never trims a restore list, never decides which writes happen, and never
+shrinks a set someone already confirmed.
+
+**Totals are not what gets narrowed.** Store and account totals stay store-wide, from one
+aggregate call; a report whose totals move with the scope is wrong. The scope decides only which
+entities get examined one by one. Either way, the report says what the run covered and what it left out.
+
+**A step this skill says must see every row still sees every row.** Where its own rules reject a
+pre-screen - a ranking that filters nothing in practice, a count, a total - that step is outside
+the scope question; narrow the rest around it.
+
+Four habits that cost nothing:
+
+- **Pull once per question, reuse it** - **within one analysis pass**, for history that cannot have
+  changed since you read it. Never reuse a snapshot where the point is what is true *now*:
+  monitoring the live window, the stale check before a write, the read-back after one, a resumed
+  step and an undo all re-read, every time, however recently the same window was pulled.
+- **Never loop a tool that takes a list.** One call with 200 ids, not 200 calls.
+- **Say each thing once.** Advice that is identical for every campaign in a group belongs to the
+  group, said once - repeating it per entity is the largest avoidable part of the output.
+- **Going past the agreed scope means coming back.** Say what is missing and what it would take;
+  never quietly widen it.
+<!-- /shared:run-cost -->
 
 ## Not this skill? Go here
 
@@ -450,7 +507,8 @@ Output JSON schema:
 
 ## Data Boundaries
 
-- **Paid Sponsored Ads data only** — no DSP, no AMC
+- **Paid Sponsored Ads data only** — no DSP, no AMC. Amazon DSP is `sparkx-query-dsp`: if the
+  user wants it, report it beside this report, never inside its totals, ACOS or ROAS
 - **`monthlyTarget` is user-supplied, not tool-derived** — this skill has no way to independently know what a customer's KPI goal should be
 - **No structural analysis below the AdGroup/portfolio/campaign-type level** — SKU-level margin/profitability analysis is out of scope
 - **Cannot reliably compute "real-time remaining budget"** — same caveat as sparkx-weekly-ads-report; `dailyBudget`/`currentBudget` are configuration values, not a live spend ledger

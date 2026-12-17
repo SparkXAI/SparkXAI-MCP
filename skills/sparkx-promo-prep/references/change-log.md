@@ -46,6 +46,7 @@ One row per object + field.
 | `valueAtPlan` | The object's value read when the plan was built (prep) or when the monitor first proposed the row - set on every row, written or not. A resumed run compares the current value with it before writing a row that is still `planned`; the monitor's pre-promo floor uses it when the object has no confirmed write yet |
 | `valueBefore` | The value read just before this write. For a schedule: empty (it is new). Empty on a row that has not been written yet |
 | `valuePlanned` | What the plan says: the **final** value after prep's fit-the-total scaling, not the pre-scaling figure |
+| `ceilingApproval` | **Only on a ceiling row** (portfolio cap, managed-group total budget): the user's own, separate yes for *this* object at *this* amount - the amount they approved and when they said it. `planned` alone does not mean a ceiling was approved: it means the plan was. Empty on every other row, and empty on a ceiling row the user has not separately approved |
 | `targetDate` | For day-role budget rows: the event day this value is for (store date). Empty for changes that are not tied to one day |
 | `writeOn` | `now` / `preWarmup` (the day before warm-up starts) / `eve` (the day before the event start) / a date - push-plan.md section 8 |
 | `writtenAt` | ISO 8601 with offset, empty until written |

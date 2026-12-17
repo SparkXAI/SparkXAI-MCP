@@ -56,8 +56,8 @@ to. The node column only tells you which switch they modify.
 | Field | Node | SB |
 |---|---|---|
 | `bidPerformanceAiPersonality` | `bidOptimization` | supported |
-| `bidDaypartAiPersonality` | `bidOptimization` | **not supported** |
-| `bidAdPlaceAiPersonality` | `bidOptimization` | **not supported** |
+| `bidDaypartAiPersonality` | `bidOptimization` | supported |
+| `bidAdPlaceAiPersonality` | `bidOptimization` | supported |
 | `bidAmazonBusinessAiPersonality` | `bidOptimization` | **not supported** |
 | `structPauseProductAiPersonality` | `structOptimization` | **not supported** |
 | `structPauseCampaignAiPersonality` | `structOptimization` | **not supported** |
@@ -92,12 +92,11 @@ recommendation (below), or use a template that carries them.
 
 **Personality applies to `sponsoredProducts` and `sponsoredBrands` only.**
 
-(SB's list is shorter because personality steers an **AI** decision: an action space SB runs
-in Rule mode only - 分时调价 / `bidDaypart`, per `action-space-matrix.md` - has no AI decision
-to steer, even though the switch exists. Capability and personality are separate questions.)
+(SB's list is shorter because SB has no B2B调价, 暂停商品, 暂停广告活动 or 定向暂停 action
+space, per `action-space-matrix.md`.)
 
-⚠️ **For an SB group, sending any of the six unsupported fields is rejected - whatever the
-value.** Build the SB payload from the six supported ones and leave the rest out entirely.
+⚠️ **For an SB group, sending any of the four unsupported fields is rejected - whatever the
+value.** Build the SB payload from the eight supported ones and leave the rest out entirely.
 
 **Omitted fields keep their current value on a normal edit.** (Template mode is different - see
 below.)
@@ -151,8 +150,8 @@ rejected**. Use the operation instead.
 - Every id must be an SP/SB group of that profile.
 
 ⚠️ **`["all"]` plus any SB group in `ids` fails the whole batch**, because "all" includes the
-six action spaces SB does not support. To set everything on a mixed selection, split it: `all`
-for the SP ids, and the six supported names for the SB ids.
+four action spaces SB does not support. To set everything on a mixed selection, split it: `all`
+for the SP ids, and the eight supported names for the SB ids.
 
 **To set every action space to the same level, this operation is the only way** - there is no
 group-level shortcut on a per-action-space account.
@@ -170,7 +169,7 @@ per-action-space account:
   legacy accounts only.
 - Passing only personality fields in `aiActionSettings` **still applies the template's
   switches**. An empty `aiActionSettings` object behaves exactly like omitting it.
-- For an SB group, the six SB-unsupported personalities in the template are **dropped
+- For an SB group, the four SB-unsupported personalities in the template are **dropped
   automatically** - you do not have to clean the template first.
 - **If a template personality that would be written is not an integer `1`-`5`, the request is
   rejected before anything is written.** Fix the template; re-sending will not help.
@@ -280,8 +279,9 @@ The gateway validates `evidence` before anything is written, so these are hard r
 - **At most 4 items, and each `service` at most once** — one per action space (`bid`, `placement`,
   `harvest`, `negation`).
 - **`personality` must be an integer `1`-`5`** in every item.
-- **An SB group cannot pass `service=placement`** — that action space does not exist for SB, which is
-  also why `bidAdPlaceAiPersonality` is absent from an SB recommendation.
+- **An SB group cannot pass `service=placement`** — the recommendation does not cover placement for
+  SB groups, which is why `bidAdPlaceAiPersonality` is absent from an SB recommendation. SB groups do
+  have 广告位调价: set `bidAdPlaceAiPersonality` directly, without a `placement` evidence item.
 - **On edit, an item's `aiGroupId` must be `0` or equal the group's `aiGroupId`.** The recommendation
   always returns `0`, and `0` is treated as "not supplied" — so **leave it alone**. "Correcting" it to
   something else is the one way to get the unchanged evidence rejected.
