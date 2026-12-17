@@ -6,7 +6,7 @@
 
 ### 新增
 
-- **Amazon DSP 只读查询：`sparkx-query-dsp` `1.0.0`** —— 新 Skill，对应三个 DSP 工具 `get_dsp_entity_metadata`、`get_dsp_perf`、`get_dsp_operation_log`（权限 `amazon_dsp:read`，与 Sponsored Ads 分开）。覆盖广告主、订单（DSP 广告活动）、line item、创意、受众、商品、供应来源、广告位和 Deal：当前配置、指定日期范围的效果和变更记录，每次查询一个广告主。订单层报表包含费用拆分（平台费、受众费、代理费、第三方费用，以及 AI 投放花费）和站外转化次数。**所有 id 都按 JSON 字符串传**——DSP id 是 18 位，按数字传会丢精度。
+- **Amazon DSP 只读查询：`sparkx-query-dsp` `1.0.0`** —— 新 Skill，对应三个 DSP 工具 `get_dsp_entity_metadata`、`get_dsp_perf`、`get_dsp_operation_log`（每个工具一个权限，与 Sponsored Ads 分开：`get_dsp_perf` 需 `amazon_dsp_performance_data:read`，`get_dsp_entity_metadata` 需 `amazon_dsp_ads_configuration:read`，`get_dsp_operation_log` 需 `amazon_dsp_ads_logs:read`）。覆盖广告主、订单（DSP 广告活动）、line item、创意、受众、商品、供应来源、广告位和 Deal：当前配置、指定日期范围的效果和变更记录，每次查询一个广告主。订单层报表包含费用拆分（平台费、受众费、代理费、第三方费用，以及 AI 投放花费）和站外转化次数。**所有 id 都按 JSON 字符串传**——DSP id 是 18 位，按数字传会丢精度。
 - **`skills/manifest.json` 增加工具族。** 每个条目新增 `toolFamily`（`sa` = Sponsored Ads，`dsp` = Amazon DSP），`required` 按工具族计算：只用一个工具族的客户，只需装该工具族的必装 Skills（Sponsored Ads 8 个，DSP 1 个）。
 - **跨数据源的结果分开报告**（`sparkx-query-ads-performance`、`sparkx-query-entity-metadata`、`sparkx-query-operation-log`、`sparkx-query-dsp`）：一个回答用到两个工具时，每个数据源单独说明是没查、查询失败、只拿到部分还是完整。部分结果（还有页没翻、被截断、缺店铺或缺时间窗）不当成完整范围；没返回的行不当成 0；返回的最早一条变更不说成第一次变更。
 - **大范围运行先问范围**（11 个分析与大促 Skill）：全店拉数前先说明大约要调用多少次、花费如何分布，由用户选范围。无人值守运行只看覆盖前 80% 花费的对象，并在输出开头写明；汇总数字始终按全店计算。

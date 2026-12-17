@@ -4,7 +4,7 @@
 
 SparkX AI MCP 支持数据查询、AI 托管组管理、SP/SB/SD Campaign 与广告组创建、广告组合创建、词库与标签管理，以及 Amazon Sponsored Ads 广告实体编辑。可创建包含广告组、推广商品、投放与广告位设置的 SP、SB 或 SD Campaign，也可在已有任意类型的 Campaign 下新建广告组，并可创建广告组合；可修改 Campaign 预算、状态和 SP 竞价策略，调整广告组合归属、组合预算与起止日期、广告组状态，并管理关键词与 Target 的状态和竞价，以及推广商品和否定投放。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
 
-SparkX AI MCP 还可以**只读查询 Amazon DSP**：广告主、订单、line item、创意、受众、商品、供应来源、广告位和 Deal 的当前配置、指定日期范围的效果数据和变更记录。DSP 使用独立权限（`amazon_dsp:read`）。
+SparkX AI MCP 还可以**只读查询 Amazon DSP**：广告主、订单、line item、创意、受众、商品、供应来源、广告位和 Deal 的当前配置、指定日期范围的效果数据和变更记录。DSP 权限与 Sponsored Ads 分开，每个 DSP 工具各有一个权限。
 
 ---
 
@@ -27,7 +27,7 @@ SparkX AI MCP 还可以**只读查询 Amazon DSP**：广告主、订单、line i
 | **实体配置 / 元数据** | 广告活动、广告组、投放、推广商品、ASIN、托管组、产品线信息等 |
 | **操作日志** | 人工与 AI 的操作记录，可按操作者、动作类型、实体、时间窗筛选 |
 | **AI 托管组管理** | 创建、编辑和删除 SP、SB、SD 托管组；调整支持的托管目标、预算、活动归属和 AI 行动空间设置 |
-| **Amazon DSP（只读）** | 广告主、订单（DSP 广告活动）、line item、创意、受众、商品、供应来源、广告位和 Deal：配置、效果和变更记录。需要 `amazon_dsp:read` 权限；DSP 数据与 Sponsored Ads 分开呈现，不合并计算 |
+| **Amazon DSP（只读）** | 广告主、订单（DSP 广告活动）、line item、创意、受众、商品、供应来源、广告位和 Deal：配置、效果和变更记录。每个 DSP 工具各需一个权限；DSP 数据与 Sponsored Ads 分开呈现，不合并计算 |
 | **广告实体管理** | 创建 SP、SB 或 SD Campaign 及广告组合；修改 Campaign 预算、状态、SP 竞价策略、广告位加价和 AMC 受众加价；管理关键词和 Target 的状态与竞价；归档推广商品；创建、复制或更新支持的否定投放 |
 
 ---
@@ -122,7 +122,7 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 
 ### Amazon DSP
 
-独立的产品和账号体系：查询对象是 DSP 广告主，不是 Sponsored Ads 店铺。DSP 读取需要单独的 `amazon_dsp:read` 权限，能查 Sponsored Ads 的连接不一定有 DSP 权限。
+独立的产品和账号体系：查询对象是 DSP 广告主，不是 Sponsored Ads 店铺。每个 DSP 工具各有自己的权限——`get_dsp_perf` 需 `amazon_dsp_performance_data:read`，`get_dsp_entity_metadata` 需 `amazon_dsp_ads_configuration:read`，`get_dsp_operation_log` 需 `amazon_dsp_ads_logs:read`，首次授权都不会带上，所以能查 Sponsored Ads 的连接不一定有 DSP 权限，也可能只能用其中一部分 DSP 工具。
 
 **必装（1 个）**——使用 DSP 工具时安装：
 
@@ -163,7 +163,7 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 - **写入范围**：当前支持 AI 托管组管理、SP/SB/SD Campaign 与广告组合创建，以及部分广告实体编辑。可创建 SP、SB 或 SD Campaign 及广告组合，并修改 Campaign 预算、状态、SP 竞价策略、广告位加价和 AMC 受众加价，包括通过状态更新归档 Campaign；暂不支持使用独立删除操作。
 - **托管组词库设置**：创建或编辑 SP/SB 托管组时，可按 ID 引用已有词库，用于品牌词、竞品词、定向收割排除和否定定向排除；两项排除的名单类型只读。
 - **其他限制**：托管组排期仅支持 SP/SB 读写。现有模板可以读取并用于创建或编辑托管组，可复用模板本身仍需在平台创建和编辑。RBA 规则配置可读、不可改；行动空间支持从 RBA 切换为 AI，不支持反向切换。
-- **Amazon DSP 只读**：可查询 DSP 配置、效果和变更记录，每次一个广告主；不能通过 MCP 修改 DSP。DSP 需要 `amazon_dsp:read` 权限，DSP 数据不计入 Sponsored Ads 的汇总、ACOS 或 ROAS。
+- **Amazon DSP 只读**：可查询 DSP 配置、效果和变更记录，每次一个广告主；不能通过 MCP 修改 DSP。每个 DSP 工具各需一个权限，DSP 数据不计入 Sponsored Ads 的汇总、ACOS 或 ROAS。
 - **范围**：OAuth 和 MCP Token 共用一个服务地址。实际可用的工具和可访问的店铺取决于 SparkX 账号权限及本次授权范围，可能少于账号本身可访问的范围。
 - **历史回溯**：约可查最近 15 个月。
 - **非秒级实时**：与 SparkX AI 平台数据更新节奏一致；效果数据默认按天，受支持的 AMS 场景可按小时查询。

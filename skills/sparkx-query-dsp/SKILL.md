@@ -18,40 +18,53 @@ The DSP tools come from the connected SparkX AI MCP connector (server key `spark
 show them with a prefix, such as `mcp__sparkx-ai-mcp__get_dsp_perf`).
 
 1. Look for **the tool this task needs** - `get_dsp_entity_metadata` for configuration,
-   `get_dsp_perf` for performance, `get_dsp_operation_log` for change history. The three are
-   registered together, but check the one you are about to call rather than standing in for it with
-   another: a task that only reads the change history is not blocked by anything about performance.
+   `get_dsp_perf` for performance, `get_dsp_operation_log` for change history. Each needs its own
+   scope (table below), so a token can see some of the three and not the others. Check the one you
+   are about to call rather than standing in for it with another: a task that only reads the change
+   history is not blocked by anything about performance.
 2. Not in your tool list: search the host's tool index for that name **once**. A prefixed name
    counts as found.
 3. Still missing, or a call reports the tool as not found: **stop**. Do not retry with other
    spellings, and do not repeat the search.
 
-Then say which of these it is. **The first two look identical from here** - do not guess between
-them, and do not reach for "re-authorize" by default:
+Then work out which of these it is. **Read `get_user_authorized_context` first** - its
+`authorizedAdvertiserIds` field and its `capabilities` list (the tools this connection can see,
+filtered by the same rules as your tool list) settle most cases:
 
 | What you saw | What it means | What to tell the user |
 |---|---|---|
-| The tool is **not in your tool list at all** | Either the server has DSP switched off for this deployment, **or** this token was never granted `amazon_dsp:read` - a missing scope can hide the tool from the list rather than failing the call, so an absent tool is not evidence either way. You cannot tell these apart from here | Name both possibilities and ask whoever manages the connector which one it is. Do not assert that DSP is unavailable for the account |
-| The tool is there, and a call fails **403 naming the scope** - OAuth `insufficient_scope`, or a personal-access-token `access_denied` whose message names `amazon_dsp:read` | The scope really is missing. The two codes mean the same thing here; PAT cannot use `insufficient_scope` because some clients auto-upscope on it | Grant `amazon_dsp:read` - re-authorize the OAuth connection, or re-issue the PAT with that scope - and start a new session |
-| The tool is there, and a call fails **403 without naming that scope** | Something else was refused - this advertiser, this tenant, this capability. An unrecognised refusal is reported conservatively as `access_denied`, so the code alone does not make it a scope problem | Report what the message actually says. **Do not tell the user to re-authorize** on a 403 that never mentions `amazon_dsp:read` |
-| `get_user_authorized_context` returns **no `authorizedAdvertiserIds` field** | The DSP tools are switched off in this deployment. The field is written only when they are on | A deployment question, not a data question - say so rather than describing the account |
-| The field is there but is an **empty array** | The deployment has DSP on, and no accessible advertiser came back for this user right now | Say exactly that, in those terms. **Do not ask for re-authorization** - more permission would not add an advertiser |
+| **No `authorizedAdvertiserIds` field** | The DSP tools are switched off in this deployment. The field is written only when they are on | A deployment question, not a data question - say so rather than describing the account. Do not ask for re-authorization |
+| The field is there but is an **empty array** | DSP is on, and no accessible advertiser came back for this user right now | Say exactly that, in those terms. **Do not ask for re-authorization** - more permission would not add an advertiser |
+| The field is there, and `capabilities` **lacks the tool you need** - other DSP tools may be listed | DSP is on; this token lacks that tool's scope (table below) | Name that one scope, and do what the listed tools can do (see "When only some DSP tools are available") |
+| `capabilities` **lists the tool**, but it is not in your tool list | The server would show it; your tool list is out of date - usually the scope was granted after this session started | Reload the connector or start a new session. Do not ask for re-authorization |
+| `get_user_authorized_context` is not available either, and **no DSP tool** is in your tool list | Either DSP is switched off for this deployment, or this token has none of the DSP scopes. You cannot tell these apart from here | Name both possibilities and ask whoever manages the connector which one it is. Do not assert that DSP is unavailable for the account |
+| The tool is there, and a call fails **403 naming the scope** - OAuth `insufficient_scope`, or a personal-access-token `access_denied` whose message names the scope this tool needs | The scope really is missing. The two codes mean the same thing here; PAT cannot use `insufficient_scope` because some clients auto-upscope on it | Grant that scope - re-authorize the OAuth connection, or re-issue the PAT with it - and start a new session |
+| The tool is there, and a call fails **403 without naming that scope** | Something else was refused - this advertiser, this tenant, this capability. An unrecognised refusal is reported conservatively as `access_denied`, so the code alone does not make it a scope problem | Report what the message actually says. **Do not tell the user to re-authorize** on a 403 that never mentions the tool's scope |
 
 Two things this table does **not** let you conclude:
 
-- **A 403 is not by itself a missing scope.** Only the two refusals that name `amazon_dsp:read`
+- **A 403 is not by itself a missing scope.** Only the two refusals that name the tool's scope
   are. Treat every other 403 as what its message says.
-- **An empty `authorizedAdvertiserIds` does not prove the scope was granted.** The server writes
+- **An empty `authorizedAdvertiserIds` does not prove a scope was granted.** The server writes
   that field whenever the DSP tools are enabled in the deployment, without consulting the token's
   scopes - so an empty array is "nothing came back", not "you are permitted and have none". Never
-  cite it as evidence that `amazon_dsp:read` is in place.
+  cite it as evidence that any DSP scope is in place.
 
 An absent `authorizedAdvertiserIds` and an empty one are different answers to different questions.
 Never report either as "the customer has no DSP advertisers" without checking which one you got.
 
-**DSP reads sit behind their own permission, `amazon_dsp:read`** - separate from every Sponsored Ads
-scope, and **not granted at first authorization**. A token that reads Sponsored Ads fine may have no
-DSP access at all.
+**Each DSP tool sits behind its own scope**, separate from every Sponsored Ads scope and **not
+requested at first authorization** - OAuth first asks for Sponsored Ads performance only and adds
+other scopes when a tool needs them:
+
+| Tool | Scope |
+|---|---|
+| `get_dsp_perf` | `amazon_dsp_performance_data:read` |
+| `get_dsp_entity_metadata` | `amazon_dsp_ads_configuration:read` |
+| `get_dsp_operation_log` | `amazon_dsp_ads_logs:read` |
+
+A token may hold one or two of the three, and a token that reads Sponsored Ads fine may have no DSP
+access at all. When a task is blocked, ask for the one scope it needs - never for all three.
 
 Whichever it is, do not work around it: do not read connector configuration, do not write your own
 HTTP or MCP client, and do not set `Authorization` headers yourself.
@@ -81,7 +94,7 @@ They are two products over two account spaces, and the words collide:
 | **line item** | ad group | assume line item settings look like ad group settings |
 
 A customer may have one, the other, or both. **Having Sponsored Ads access says nothing about DSP
-access**, and the permission is separate (`amazon_dsp:read`). Never answer a DSP question from
+access**, and each DSP tool has its own scope (listed above). Never answer a DSP question from
 Sponsored Ads data, or the reverse, and never present the two side by side as one total: their
 attribution and their currencies are not the same thing.
 
@@ -90,7 +103,7 @@ attribution and their currencies are not the same thing.
 1. **`get_user_authorized_context` first.** It returns `authorizedAdvertiserIds` - **only when the
    DSP tools are switched on in this deployment**. The field being absent means DSP is off here,
    not that the customer has no advertisers. The field being present but **empty** means nothing
-   came back for this user - it is not proof that `amazon_dsp:read` was granted.
+   came back for this user - it is not proof that any DSP scope was granted.
 2. **Every DSP call takes exactly one advertiser**, with one exception: to *list* the advertisers,
    call `get_dsp_entity_metadata` with `entity: "advertiser"` and **no** `advertiserId` - that
    returns every authorized one, and it also accepts `advertiserIds` for a subset. Everywhere else
@@ -144,6 +157,28 @@ never a list.
 Carry ids in pairs: an object id always travels with the `advertiserId` it came from. If two
 advertisers each have their own objects, **do not pool the ids into one filter list** - query each
 advertiser with its own ids. Keep the string form exactly as returned; do not reformat.
+
+## When only some DSP tools are available
+
+The three tools are granted one by one, so a token may hold some and not others. Some tasks lean on
+a second tool:
+
+| The user wants | Needs | Why |
+|---|---|---|
+| An order's or line item's own performance, from its Amazon id | `get_dsp_perf` alone | it filters on Amazon ids |
+| Supply sources under a line item, from the line item's Amazon `adGroupId` | `get_dsp_perf` alone | `supplySource` takes the Amazon `adGroupIds` directly |
+| Products, audiences or placements under an order or line item, or supply sources under an order, when you have only Amazon ids | `get_dsp_entity_metadata` + `get_dsp_perf` | these reports filter on local ids (above), so the Amazon ids have to be looked up first |
+| The change history of an order or line item, from its Amazon id | `get_dsp_entity_metadata` + `get_dsp_operation_log` | the log filters on local ids |
+| Changes on a local-time day ("yesterday") when the advertiser's time zone is not known | `get_dsp_entity_metadata` + `get_dsp_operation_log` | the time zone comes from the advertiser's metadata |
+
+- **What the task needs is already in hand** - the local ids, or a time zone the user named: use the
+  tools you have and do not call the missing one.
+- **`get_dsp_entity_metadata` is missing**: ask the user for the local ids or the advertiser's time
+  zone. Never guess either - never put an Amazon id where a local id goes, and never assume UTC or
+  your own zone.
+- **Do the part the available tools can answer**, and name the part that could not be done and the
+  one scope that would unlock it (see the scope table above).
+- **Ask only for the scope the blocked part needs** - never tell the user to grant all three.
 
 ## Money and scale
 

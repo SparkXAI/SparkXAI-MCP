@@ -52,8 +52,10 @@ Skill。族在 [`manifest.json`](manifest.json) 的 `toolFamily` 字段。
 
 ## Amazon DSP（`dsp`）
 
-独立的产品、独立的账号空间：DSP 广告主，不是 Sponsored Ads 店铺。读取需要自己的权限
-`amazon_dsp:read`，**首次授权不会带上**——能读 Sponsored Ads 的 Token 可能完全没有 DSP 权限。
+独立的产品、独立的账号空间：DSP 广告主，不是 Sponsored Ads 店铺。每个 DSP 工具各有
+自己的权限——`get_dsp_perf` 需 `amazon_dsp_performance_data:read`，`get_dsp_entity_metadata` 需
+`amazon_dsp_ads_configuration:read`，`get_dsp_operation_log` 需 `amazon_dsp_ads_logs:read`，**首次授权
+都不会带上**——能读 Sponsored Ads 的 Token 可能完全没有 DSP 权限。
 
 - **必装（1 个）**：DSP 读取 Skill；使用 DSP 工具时请安装。
 - **可选（0 个）**：暂无。
@@ -62,7 +64,7 @@ Skill。族在 [`manifest.json`](manifest.json) 的 `toolFamily` 字段。
 
 | Skill | 版本 | 对应 MCP Tool | 所需 Scope | 用途 |
 |-------|------|---------------|-----------|------|
-| [sparkx-query-dsp](sparkx-query-dsp/) | 1.0.0 | `get_dsp_entity_metadata` / `get_dsp_perf` / `get_dsp_operation_log` | `amazon_dsp:read` | 读取 DSP 广告主、Order（DSP 活动）、Line Item、创意、受众、商品、供应来源、广告位和 Deal 的当前配置、指定日期区间的表现，以及变更历史。一次调用一个广告主 |
+| [sparkx-query-dsp](sparkx-query-dsp/) | 1.0.0 | `get_dsp_entity_metadata` / `get_dsp_perf` / `get_dsp_operation_log` | `amazon_dsp_ads_configuration:read`（配置）/ `amazon_dsp_performance_data:read`（效果）/ `amazon_dsp_ads_logs:read`（变更历史） | 读取 DSP 广告主、Order（DSP 活动）、Line Item、创意、受众、商品、供应来源、广告位和 Deal 的当前配置、指定日期区间的表现，以及变更历史。一次调用一个广告主 |
 
 
 ## 版本

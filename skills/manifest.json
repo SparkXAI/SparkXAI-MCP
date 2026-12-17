@@ -433,10 +433,12 @@
         "get_dsp_operation_log"
       ],
       "scopes": [
-        "amazon_dsp:read"
+        "amazon_dsp_ads_configuration:read",
+        "amazon_dsp_performance_data:read",
+        "amazon_dsp_ads_logs:read"
       ],
       "path": "sparkx-query-dsp",
-      "description": "Read Amazon DSP: advertiser, order (DSP campaign), line item, creative, audience, product, supply source, placement and deal - current configuration, performance over a date range, and change history. One advertiser per call, with its own permission (amazon_dsp:read). DSP orders and line items are not Sponsored Ads campaigns and ad groups."
+      "description": "Read Amazon DSP: advertiser, order (DSP campaign), line item, creative, audience, product, supply source, placement and deal - current configuration, performance over a date range, and change history. One advertiser per call; each DSP tool has its own permission, separate from Sponsored Ads. DSP orders and line items are not Sponsored Ads campaigns and ad groups."
     }
   ]
 }

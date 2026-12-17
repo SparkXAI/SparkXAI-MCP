@@ -330,7 +330,7 @@ Skills 在本仓库 [`skills/`](../skills/) 目录，分两类：
 
 #### Amazon DSP
 
-**必装（1 个）**——使用 DSP 工具时安装（需要 `amazon_dsp:read`，与 Sponsored Ads 权限分开）：
+**必装（1 个）**——使用 DSP 工具时安装（每个 DSP 工具各需一个权限，与 Sponsored Ads 分开——`get_dsp_perf` 需 `amazon_dsp_performance_data:read`，`get_dsp_entity_metadata` 需 `amazon_dsp_ads_configuration:read`，`get_dsp_operation_log` 需 `amazon_dsp_ads_logs:read`）：
 
 - `sparkx-query-dsp` — 查询 DSP 广告主、订单、line item、创意、受众、商品、供应来源、广告位和 Deal 的配置、效果和变更记录
 
