@@ -56,8 +56,8 @@ to. The node column only tells you which switch they modify.
 | Field | Node | SB |
 |---|---|---|
 | `bidPerformanceAiPersonality` | `bidOptimization` | supported |
-| `bidDaypartAiPersonality` | `bidOptimization` | supported |
-| `bidAdPlaceAiPersonality` | `bidOptimization` | supported |
+| `bidDaypartAiPersonality` | `bidOptimization` | **not supported** |
+| `bidAdPlaceAiPersonality` | `bidOptimization` | **not supported** |
 | `bidAmazonBusinessAiPersonality` | `bidOptimization` | **not supported** |
 | `structPauseProductAiPersonality` | `structOptimization` | **not supported** |
 | `structPauseCampaignAiPersonality` | `structOptimization` | **not supported** |
@@ -92,11 +92,12 @@ recommendation (below), or use a template that carries them.
 
 **Personality applies to `sponsoredProducts` and `sponsoredBrands` only.**
 
-(SB's list is shorter because SB has no B2B调价, 暂停商品, 暂停广告活动 or 定向暂停 action
-space, per `action-space-matrix.md`.)
+(SB's list is shorter because personality steers an **AI** decision: an action space SB runs
+in Rule mode only - 分时调价 / `bidDaypart`, per `action-space-matrix.md` - has no AI decision
+to steer, even though the switch exists. Capability and personality are separate questions.)
 
-⚠️ **For an SB group, sending any of the four unsupported fields is rejected - whatever the
-value.** Build the SB payload from the eight supported ones and leave the rest out entirely.
+⚠️ **For an SB group, sending any of the six unsupported fields is rejected - whatever the
+value.** Build the SB payload from the six supported ones and leave the rest out entirely.
 
 **Omitted fields keep their current value on a normal edit.** (Template mode is different - see
 below.)
@@ -109,7 +110,7 @@ switches:
 ```json
 {
   "request": {
-    "profileId": 1234567890123,
+    "profileId": "1234567890123",
     "aiGroupId": 4567,
     "aiActionSettings": {
       "bidPerformanceAiPersonality": 4,
@@ -130,7 +131,7 @@ rejected**. Use the operation instead.
 ```json
 {
   "request": {
-    "profileId": 1234567890123,
+    "profileId": "1234567890123",
     "operation": "actionSpaceIntensity",
     "ids": [4567, 4568],
     "batchParams": { "actionSpaces": ["bidPerformance", "targetHarvest"], "intensity": 3 }
@@ -150,8 +151,8 @@ rejected**. Use the operation instead.
 - Every id must be an SP/SB group of that profile.
 
 ⚠️ **`["all"]` plus any SB group in `ids` fails the whole batch**, because "all" includes the
-four action spaces SB does not support. To set everything on a mixed selection, split it: `all`
-for the SP ids, and the eight supported names for the SB ids.
+six action spaces SB does not support. To set everything on a mixed selection, split it: `all`
+for the SP ids, and the six supported names for the SB ids.
 
 **To set every action space to the same level, this operation is the only way** - there is no
 group-level shortcut on a per-action-space account.
@@ -169,7 +170,7 @@ per-action-space account:
   legacy accounts only.
 - Passing only personality fields in `aiActionSettings` **still applies the template's
   switches**. An empty `aiActionSettings` object behaves exactly like omitting it.
-- For an SB group, the four SB-unsupported personalities in the template are **dropped
+- For an SB group, the six SB-unsupported personalities in the template are **dropped
   automatically** - you do not have to clean the template first.
 - **If a template personality that would be written is not an integer `1`-`5`, the request is
   rejected before anything is written.** Fix the template; re-sending will not help.
@@ -211,6 +212,9 @@ give an explicit `*AiPersonality`. So a personality you leave out **falls back t
 schedule's `aiPersonality`** rather than keeping its previous value - the opposite of the
 group's edit semantics. Send the full set you want on that schedule, or read it back first and
 re-send what should stay.
+Unlike personality, omitted `bidOptimization` / `structOptimization` / `budgetOptimization`
+fields and the three `targetOptimization` switches **are** inherited: a new schedule takes them
+from the group, an updated one keeps its own.
 
 **4. Some nodes are stripped.** `brandOptimization` is not configurable on schedules and is
 dropped if sent. In `targetOptimization`, the personality fields, the three action switches
@@ -235,9 +239,9 @@ user is writing in rather than letting it default.
 | Mode | Pass | Returns |
 |---|---|---|
 | Edit (`aiGroupId > 0`) | `profileId`, `aiGroupId`, optionally `language` - **any other parameter is rejected** | the group's latest stored recommendation (last 7 days) |
-| Create (`aiGroupId` omitted or `0`) | `profileId`, plus `campaignIds`, `amazonCampaignIds`, `optimizeType`, `campaignType`; `targetAcos` and `language` optional | a recommendation computed in real time (takes a few seconds) |
+| Create (`aiGroupId` omitted or `0`) | `profileId`, plus `campaignIds` (numbers), `amazonCampaignIds` (**strings**), `optimizeType`, `campaignType`; `targetAcos` and `language` optional | a recommendation computed in real time (takes a few seconds) |
 
-In create mode, `campaignIds` and `amazonCampaignIds` must describe the **same** campaigns - get
+In create mode, `amazonCampaignIds` is an array of decimal strings (a JSON number is rejected because IDs above 2^53 are rounded by some clients when sent as JSON numbers). `campaignIds` and `amazonCampaignIds` must describe the **same** campaigns - get
 both from `get_entity_metadata(entity='campaign')` - and `optimizeType` / `targetAcos` should be
 the values you are about to pass to `save_sp_sb_ai_managed_group`, or the advice describes a
 group you are not creating.
@@ -279,9 +283,8 @@ The gateway validates `evidence` before anything is written, so these are hard r
 - **At most 4 items, and each `service` at most once** — one per action space (`bid`, `placement`,
   `harvest`, `negation`).
 - **`personality` must be an integer `1`-`5`** in every item.
-- **An SB group cannot pass `service=placement`** — the recommendation does not cover placement for
-  SB groups, which is why `bidAdPlaceAiPersonality` is absent from an SB recommendation. SB groups do
-  have 广告位调价: set `bidAdPlaceAiPersonality` directly, without a `placement` evidence item.
+- **An SB group cannot pass `service=placement`** — that action space does not exist for SB, which is
+  also why `bidAdPlaceAiPersonality` is absent from an SB recommendation.
 - **On edit, an item's `aiGroupId` must be `0` or equal the group's `aiGroupId`.** The recommendation
   always returns `0`, and `0` is treated as "not supplied" — so **leave it alone**. "Correcting" it to
   something else is the one way to get the unchanged evidence rejected.

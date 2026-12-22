@@ -7,9 +7,9 @@ Creates a new **Sponsored Display** AI managed group. SD-only - for SP/SB use
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `profileId` | long | **Yes** | Shop ID, from `get_user_authorized_context` |
+| `profileId` | string | **Yes** | Shop ID, from `get_user_authorized_context`, a decimal string (IDs above 2^53 are rounded by some clients when sent as JSON numbers.) |
 | `smartCreationName` | string | **Yes** | Group name. Unique per profile; leading/trailing spaces are trimmed |
-| `campaignIds` | int[] | **Yes** | SD campaigns (max 1000). Use each campaign's internal `campaignId` (int) - **not** `amazonCampaignId` (the long Amazon string). Archived campaigns are dropped downstream |
+| `campaignIds` | int[] | **Yes** | SD campaigns (max 1000). Use each campaign's internal `campaignId` (int, at most 2147483647) - **not** `amazonCampaignId` (the long Amazon string). Archived campaigns are dropped downstream |
 | `budget` | number | No | Total budget. Only applied when `budgetChange=true` |
 | `budgetChange` | boolean | No | `true` = apply `budget`, `false`/omit = ignore budget |
 | `acos` | number | No | Target ACOS on the **x100 scale** - user's `25%` -> send `25` (not `0.25`) |
@@ -47,7 +47,7 @@ group starts optimizing immediately.)
 
 ```json
 {
-  "profileId": 3721212165742,
+  "profileId": "3721212165742",
   "smartCreationName": "SD-Retargeting-US",
   "campaignIds": [45444534, 45444533],
   "acos": 30,
@@ -59,7 +59,7 @@ group starts optimizing immediately.)
 ```
 
 Then verify with the full-signature read
-`get_entity_metadata(profileIds=[3721212165742], entity='aiGroup',
+`get_entity_metadata(profileIds=["3721212165742"], entity='aiGroup',
 filters={"aiGroupName": {"like": "%SD-Retargeting-US%"}}, userContext='verify created group')`,
 exact-match the name in the results (the `aiGroupName` filter is a substring `like`),
 and re-read `entity='campaign'` to confirm each campaign's `aiGroupId` now points at

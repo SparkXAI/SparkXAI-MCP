@@ -2,7 +2,7 @@
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "entity": "asin",
   "filters": {"asinBrand": {"like": "%Samsung%"}},
   "orderBy": [{"field": "asinPrice", "direction": "DESC"}],

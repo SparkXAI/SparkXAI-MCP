@@ -5,7 +5,7 @@ Index and the cross-entity rules (currency, money types, which field to answer w
 
 ## asin (ASIN product info)
 
-**BSR category**: `asinBsrCategoryId` / `asinBsrCategoryName` identify the category corresponding to `asinBsr`; `parentAsinBsrCategoryId` / `parentAsinBsrCategoryName` describe the parent's BSR. These are returned fields only (no filtering or sorting). The ID may be present while the name is unavailable. Names come from the latest ASIN-INFO event for the same profile and ASIN, using the product-analysis category rules (bsr_info first, legacy single-category fallback), and must match the BSR category ID. BSR ranks, IDs, filtering and sorting retain the broad-table semantics; no other category name is substituted. These fields do not represent a complete browse-category tree. `asinCategoryInfo` / `parentAsinCategoryInfo` remain raw JSON **array strings**, potentially empty or containing empty entries; do not treat them as objects with a `.category_id` property or infer that an empty value means the ASIN has no category.
+**BSR category**: `asinBsrCategoryId` / `asinBsrCategoryName` identify the category corresponding to `asinBsr`; `parentAsinBsrCategoryId` / `parentAsinBsrCategoryName` describe the parent's BSR. These are returned fields only (no filtering or sorting). The ID may be present while the name is unavailable. Names come from the latest ASIN-INFO event for the same profile and ASIN, using the product-analysis category rules (bsr_info first, legacy single-category fallback), and must match the BSR category ID. When that event has no name for the ID, the name is filled from another ASIN's event in the **same profile** that carries the same category ID (never across profiles); a name already present is not overwritten. If no name is found the name field is omitted and `meta.hint` reports the row counts (child and parent separately); leave the name empty and do not substitute another category's name. The hint does not say why the name is missing. Rows with no BSR category ID and an `asinBsr` of 0 or empty are counted in a separate hint line: the product catalog has no BSR category for them. When the query filters by `asin` and the first page has no next page, requested ASINs that were not returned are listed (at most 10); deleted products are excluded by default, so look them up with `asinIsDelete=1`. This check compares ASINs only, not profiles. BSR ranks, IDs, filtering and sorting retain the broad-table semantics; no other category name is substituted. These fields do not represent a complete browse-category tree. `asinCategoryInfo` / `parentAsinCategoryInfo` remain raw JSON **array strings**, potentially empty or containing empty entries; do not treat them as objects with a `.category_id` property or infer that an empty value means the ASIN has no category.
 
 Single query returns **child ASIN + parent ASIN + product line info nested together**. By default only returns non-deleted ASINs (`asinIsDelete=0`).
 
@@ -86,12 +86,12 @@ Multi-profile example:
   "toolName": "get_entity_metadata",
   "data": {
     "rows": [
-      {"asin": "B0XX", "asinPrice": 29.99, "currency": "USD", "profileId": 111},
-      {"asin": "B0YY", "asinPrice": 2980, "currency": "JPY", "profileId": 222}
+      {"asin": "B0XX", "asinPrice": 29.99, "currency": "USD", "profileId": "111"},
+      {"asin": "B0YY", "asinPrice": 2980, "currency": "JPY", "profileId": "222"}
     ],
     "rowCount": 2
   },
-  "meta": {"effectiveProfileIds": [111, 222], "hint": "Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."}
+  "meta": {"effectiveProfileIds": ["111", "222"], "hint": "Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."}
 }
 ```
 Multi-profile does not mean USD here — check each row's `currency` field individually. `asin` was the first entity to behave this way; every AdsList entity now does.

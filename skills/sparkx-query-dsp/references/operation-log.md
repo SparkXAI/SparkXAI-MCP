@@ -13,7 +13,7 @@ means one call each, with that advertiser's own objects and its own time window.
 Need both? Query twice - one type does not contain the other. De-duplicate each on `uuid` (see
 "Paging").
 
-## The request has three top-level parts
+## The request has three required top-level parts
 
 `logType`, `query` and `userContext` - **the advertiser, the time window and the paging all go
 inside `query`**, not beside it. A flat payload is rejected.
@@ -21,13 +21,33 @@ inside `query`**, not beside it. A flat payload is rejected.
 ```json
 {"logType": "RESOURCE",
  "query": {"advertiserId": "585824015429908093",
-           "startDateInMillis": 1764547200000, "endDateInMillis": 1764633599999,
-           "campaignIds": ["987654"], "page": 1, "pageSize": 100},
+           "startDateInMillis": 1764576000000, "endDateInMillis": 1764662399999,
+           "adGroupIds": ["987654"], "page": 1, "pageSize": 100},
  "userContext": "User asked who paused this line item yesterday"}
 ```
 
+Here "yesterday" is 2025-12-01 for an advertiser in `America/Los_Angeles` (UTC-08:00 that day),
+so the window is that local day, not the UTC one (see "The time window is Unix milliseconds").
+`adGroupIds` holds the line item's local `dbAdGroupId`; it also returns the line item's linked
+creatives. `campaignIds` would return every line item and creative under the order as well.
+
 An unknown key inside `query` rejects the whole request (`Unknown DSP log filter`) - it is not
 ignored.
+
+An optional top-level `select` lists the record columns to return; omit it for all of them. Use it
+when scanning many records, and keep the columns that de-duplication and the success check need:
+
+```json
+{"select": ["uuid", "requestId", "operationTimeInMillis", "operationSuccess",
+            "fieldName", "fieldPreviousValue", "fieldCurrentValue"]}
+```
+
+When the lookup is by Amazon id through `query.resourceSearchText` (below), also keep
+`amazonResourceId`, `resourceType` and `resourceId` - without `amazonResourceId` the rows
+cannot be matched to the id, and a name hit would be read as the object's history or the
+object's real rows thrown away as "no record".
+
+`select` chooses columns; `query.fieldNames` filters rows.
 
 ## The time window is Unix milliseconds
 
@@ -49,9 +69,14 @@ ignored.
 
 `campaignIds` and `adGroupIds` take the **local database ids** (`dbCampaignId`, `dbAdGroupId`), not
 the Amazon ids that the order and line item performance reports use. Take them from the same
-advertiser's metadata. Given only Amazon ids, look them up first with `get_dsp_entity_metadata` -
-`filters.campaignIds` on `order`, `filters.adGroupIds` on `lineItem`, several in one call - then hand
-over the local ids.
+advertiser's metadata. Given only Amazon ids, either look them up first with
+`get_dsp_entity_metadata` - `filters.campaignIds` on `order`, `filters.adGroupIds` on `lineItem`,
+several in one call - and hand over the local ids, or put one complete Amazon id (at most 200
+characters) in `query.resourceSearchText`. That search also matches resource names, so: set
+`resourceTypes` to the object's type (`Campaign` for an order, `AdGroup` for a line item,
+`Creative` for a creative), keep `amazonResourceId` in `select`, page to the end, and only then
+keep the rows whose `amazonResourceId` equals the id. It finds the object's own rows; the child line
+items and creatives that `campaignIds` / `adGroupIds` include still need the local ids.
 
 Rows keep the two id spaces apart: local `resourceId` / `firstLevelResourceId` /
 `secondLevelResourceId` against Amazon `amazonResourceId` / `amazonCampaignId` / `amazonAdGroupId`.
@@ -76,9 +101,25 @@ they are recorded together inside one container field, `deviceTargets`. The same
 answerable; "when did the device *type* change, separately from orientation" is not. Say which of
 the two you are giving.
 
+## Field names for line item settings
+
+Filter on them with `query.fieldNames`. Three common line item settings are logged as:
+
+| Setting | `fieldName` |
+|---|---|
+| Budget | `budget.budgetAmount` |
+| Max bid (max average CPM) | `bid.maxAverageCpm` - not `bid.baseBid`, which is the base bid |
+| Frequency cap | `frequencies` |
+
+A first-time setting can also be logged with `operationType` `UPDATE` and an empty
+`fieldPreviousValue`, so `operationType` does not tell a first setting from a change. An empty
+previous value does not prove one either - the field may have been cleared earlier, or the old value
+not recorded. Report it as "no previous value in the record". Check `operationSuccess` first: a
+failed record's new value never took effect.
+
 ## Paging
 
-`page` from 1 and `pageSize` **1-200, default 25**; `orderBy` is the single word `descending`
+`page` from 1 and `pageSize` **1-2000, default 25**; `orderBy` is the single word `descending`
 (default) or `ascending`, not the object form the other two tools take.
 
 **This tool's response carries no `meta`** - but it does carry a count, one level up from where

@@ -7,7 +7,7 @@ description: >-
   Not for monthly/quarterly reports (use sparkx-monthly-ads-report / quarterly-ads-report, not yet built),
   nor for deep-dive analysis on a specific question (use the relevant analysis skill instead).
 metadata:
-  version: 1.2.0
+  version: 1.2.1
 ---
 
 # Weekly Ads Report
@@ -132,7 +132,7 @@ When calling `get_ads_perf`, also set the `language` parameter (`zh`/`en`/`ja`) 
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `profileIds` | array[long] | No | — | Target profile IDs. See "Resolving `profileIds`" below for the exact selection rules — don't default to "all stores" without checking those rules first |
+| `profileIds` | array[string] | No | — | Target profile IDs. See "Resolving `profileIds`" below for the exact selection rules — don't default to "all stores" without checking those rules first |
 | `weekEnding` | date (`YYYY-MM-DD`) | No | Last Sunday (local timezone) | The end date (Sunday) of the week this report covers |
 | `compareBaseline` | enum | No | `wow` | `wow` \| `wow+4w_avg` (the latter also compares against the trailing-4-week average) |
 | `outputFormat` | enum | No | `markdown` | `markdown` \| `structured_report` |
@@ -222,7 +222,7 @@ The calls below are independent and can be issued in parallel. Every call needs 
 **a. This week, daily granularity (account-level trend)**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "{this Monday}",
   "dateEnd": "{weekEnding}",
@@ -242,7 +242,7 @@ No campaign dimension in `select` — just `["date"]` — gives account-level da
 **c. This week, campaign-level (feeds Top Movers)**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "{this Monday}",
   "dateEnd": "{weekEnding}",
@@ -262,7 +262,7 @@ No campaign dimension in `select` — just `["date"]` — gives account-level da
 **e. This week, Top 10 ASINs**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "asin",
   "dateStart": "{this Monday}",
   "dateEnd": "{weekEnding}",
@@ -285,7 +285,7 @@ Don't reach for `profile.profileId_` by default "for attribution" here — decid
 **f. This week's change summary** (using `get_operation_log`, which is real — not a subscription alert feed)
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "dateStart": "{weekEnding − 20d}",
   "dateEnd": "{weekEnding}",
   "pageSize": 200,
@@ -302,7 +302,7 @@ No `changeBy`: classify `changedBy` client-side into people and machines, and dr
 **g. 4-week average baseline** (only when `compareBaseline=wow+4w_avg`)
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "{weekEnding − 34d}",
   "dateEnd": "{weekEnding − 7d}",

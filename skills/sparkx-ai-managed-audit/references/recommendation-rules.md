@@ -379,12 +379,12 @@ produces advice nobody can execute, which is worse than saying nothing.
 | 中文 | Backend field | ruleType | SP | SB | SD |
 |---|---|---:|:-:|:-:|:-:|
 | 按表现调价 | `bidPerformanceStatus` | 181 | Y | Y | **N** |
-| ACOS 优先模式 | `bidPerformanceStrictAcosStatus` | — *(subordinate)* | Y | Y | **N** |
-| 广告位调价 | `bidAdPlaceStatus` | 19 | Y | Y | **N** |
+| ACOS 优先模式 | `bidPerformanceStrictAcosStatus` | — *(subordinate)* | Y | **N** | **N** |
+| 广告位调价 | `bidAdPlaceStatus` | 19 | Y | **N** | **N** |
 | 竞价范围 | `bidRangeStatus` (+ `bidRangeType` / `bidRange`) | — | Y | Y | **N** |
 | B2B 调价 | `bidAmazonBusinessStatus` | — *(no rule)* | Y | **N** | **N** |
 | B2B 竞价范围 | `btbRangeStatus` (+ `btbMin` / `btbMax`) | — *(subordinate to B2B)* | Y | **N** | **N** |
-| 分时调价 | `bidDaypartStatus` | 2 | Y | Y | **N** |
+| 分时调价 | `bidDaypartStatus` | 2 | Y | Y *(Rule only, no AI)* | **N** |
 | 按表现调预算 | `budgetDynamicStatus` | 17 | Y | Y | **N** |
 | 预算重新分配 | `budgetRedistributeStatus` | — | Y | Y | **Y** |
 | 分时预算 | `budgetDaypartStatus` | 13 | Y | Y | **N** |
@@ -399,7 +399,8 @@ produces advice nobody can execute, which is worse than saying nothing.
 not exist on SD — omit it entirely, and say the group is SD so the short section is not read as an
 oversight.
 
-**SB has no 定向暂停, 暂停商品, or 暂停广告活动和广告组.** Skip those rows for an SB group.
+**SB has no 定向暂停, 暂停商品, 暂停广告活动和广告组, 广告位调价, or ACOS 优先模式**, and its 分时调价
+runs in Rule mode only. Skip those rows for an SB group.
 
 Source: `sparkx-edit-ai-group`'s
 [`action-space-matrix.md`](../../sparkx-edit-ai-group/references/action-space-matrix.md). That file is
@@ -477,11 +478,13 @@ store on its own instead.
 - `bidRangeStatus` — the switch. **When it is `0`, `bidRangeType` and `bidRange` do not appear in the
   response at all** — omitted, not `null`. An absent `bidRangeType` therefore means "no bid range
   set", never "unknown type".
-- `bidRangeType` — `1` = 百分比 (percentage), `2` = 固定值 (fixed value). This is the **same enum** as
-  `numType` (按表现调预算的幅度) and `budgetNumType` (分时预算的调整幅度); the field names differ
-  because the application differs. Do not carry a value across them.
-- `bidRange` — an array of **exactly two** elements, `[min, max]`, with `min <= max`. Constraints per
-  type: `1` requires `0.01 <= min` and `max <= 100`; `2` requires `min >=` the site's minimum bid.
+- `bidRangeType` — `1` = 竞价系数 (bid coefficient: a multiplier of the base bid, `[0.5, 1.2]` =
+  0.5x-1.2x; **not** a percentage), `2` = 固定值 (fixed bid in the store currency). It is **not** the
+  enum of `numType` (按表现调预算的幅度, `1` = percentage / `2` = fixed amount; schedules use the same
+  `numType` / `num` names). Do not carry a value across them.
+- `bidRange` — an array of **exactly two** elements, `[min, max]`, with `min` strictly `< max`.
+  Constraints per type: `1` requires each end in `0.01`-`100`; `2` requires each end `> 0` (the
+  site's bid limits are checked downstream).
 
 `bidRange` is **shared between 分时调价 (bid dayparting) and 按表现调价 (bid by performance)** — if
 both are on, the one range constrains both. So a too-narrow range is not a problem of one action

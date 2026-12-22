@@ -15,7 +15,7 @@ description: >-
   预算使用率, 当前预算使用率, 剩余预算, 预算还剩多少, 超预算, 预算状态, 预算内时长,
   最近超预算时间, 预算跑满, 昨日日终预算使用率, 昨日日终剩余预算
 metadata:
-  version: 1.5.0
+  version: 1.5.1
 ---
 
 # Query Entity Metadata Skill
@@ -84,7 +84,7 @@ Unlike `get_ads_perf` (which infers tables from `select`), `get_entity_metadata`
 {
   "userContext": "User's original query + agent's calling reason",
   "entity": "campaign",
-  "profileIds": [1234567890123456],
+  "profileIds": ["1234567890123456"],
   "filters": {},
   "orderBy": [{"field": "fieldName", "direction": "ASC"}],
   "select": ["campaignId", "campaignName", "campaignState"],
@@ -95,13 +95,13 @@ Unlike `get_ads_perf` (which infers tables from `select`), `get_entity_metadata`
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
-| profileIds | array[long] | **Yes** | — | Profile IDs from `get_user_authorized_context` -> `profiles[].profileId`. **All must be authorized**. `aiGroup_schedule`, `amcAudience`, `keywordGroup`, `suggestedKeyword`, `suggestedTarget`, `suggestedBid`, `sdCategory`, `categoryBrand`, `brandEntity`, `store`, `sdAudience`, `asset`, and `pageAsins` require exactly one profile |
-| entity | string | **Yes** | — | Entity type to query. Enum: `profile` / `campaign` / `adGroup` / `target` / `keyword` / `negativeKeyword` / `negativeTarget` / `productAd` / `portfolio` / `placement` / `aiGroup` / `aiGroup_schedule` / `asin` / `automationRule` / `amcAudience` / `keywordGroup` / `suggestedKeyword` / `suggestedTarget` / `suggestedBid` / `sdCategory` / `categoryBrand` / `brandEntity` / `store` / `sdAudience` / `asset` / `pageAsins`. The last twelve have specialized contracts below — the final five in [`references/sb-sd-creation-entities.md`](references/sb-sd-creation-entities.md). Note: productLine info is nested inside `asin` entity results, not a separate `entity` value |
+| profileIds | array[string] | **Yes** | — | Profile IDs from `get_user_authorized_context` -> `profiles[].profileId`, **as decimal strings** (`"4404871489220462"`); IDs above 2^53 are rounded by some clients when sent as JSON numbers. JSON numbers are rejected. **All must be authorized**. `aiGroup_schedule`, `amcAudience`, `keywordGroup`, `suggestedKeyword`, `suggestedTarget`, `suggestedBid`, `sdCategory`, `categoryBrand`, `brandEntity`, `store`, `sdAudience`, `asset`, `pageAsins`, and `competitorProduct` require exactly one profile |
+| entity | string | **Yes** | — | Entity type to query. Enum: `profile` / `campaign` / `adGroup` / `target` / `keyword` / `negativeKeyword` / `negativeTarget` / `productAd` / `portfolio` / `placement` / `aiGroup` / `aiGroup_schedule` / `asin` / `automationRule` / `amcAudience` / `keywordGroup` / `suggestedKeyword` / `suggestedTarget` / `suggestedBid` / `sdCategory` / `categoryBrand` / `competitorProduct` / `brandEntity` / `store` / `sdAudience` / `asset` / `pageAsins`. The last thirteen have specialized contracts below — the final five in [`references/sb-sd-creation-entities.md`](references/sb-sd-creation-entities.md); `competitorProduct` (the daily competitor report of one own parent ASIN) is summarized in [`references/field-reference.md`](references/field-reference.md), and how to use it is in `sparkx-asin-deep-dive` → Step 0b. Note: productLine info is nested inside `asin` entity results, not a separate `entity` value |
 | userContext | string | **Yes** | — | User's original query + reason, max 100 chars |
 | filters | object | No | {} | Filter conditions. Field names are **camelCase**, no `entity.` prefix, no `_` suffix (e.g. `campaignState`, not `campaign.campaignState_`) |
 | orderBy | array[object] | No | [] | `[{"field": "fieldName", "direction": "DESC"}]`. Non-empty sorting is rejected for `aiGroup_schedule`, `automationRule`, `keywordGroup`, `suggestedKeyword`, `suggestedTarget`, `suggestedBid`, and `amcAudience`. `asin` accepts one rule with a supported field and `ASC`/`DESC`; see [field reference](references/field-reference.md) for inventory eligibility limits. Never infer global Top N from a single sorted page. |
 | select | array[string] | No | all fields | Return **only** these top-level fields (no nested paths), in the given order — **plus `currency`, which is always kept when the row has one**. Unknown fields are ignored (reported via `meta.hint`). Does not affect pagination. See "Trimming fields with `select`" below |
-| page | int | No | 1 | Page number (1-based). **`page` ≤ 0 is an error**, not a fallback to 1. Ignored for `automationRule`, `aiGroup_schedule`, the five suggestion entities, `sdCategory`, `categoryBrand`, `brandEntity`, `store`, `sdAudience`, and `pageAsins`. `asset` pages normally |
+| page | int | No | 1 | Page number (1-based). **`page` ≤ 0 is an error**, not a fallback to 1. Ignored for `automationRule`, `aiGroup_schedule`, the five suggestion entities, `sdCategory`, `categoryBrand`, `brandEntity`, `store`, `sdAudience`, `pageAsins`, and `competitorProduct`. `asset` pages normally |
 | pageSize | int | No | 100 | Rows per page, max 500. **Out of range (≤0 or >500) is an error**, not clamped — floor any computed value at 1 |
 
 ## Trimming fields with `select`
@@ -147,7 +147,7 @@ Reads the schedule ("flights", seasonal plans) of **one** AI managed group. Its 
 {
   "userContext": "Show the schedule for managed group 29123",
   "entity": "aiGroup_schedule",
-  "profileIds": [2618208845223116],
+  "profileIds": ["2618208845223116"],
   "filters": {"aiGroupId": 29123}
 }
 ```
@@ -158,7 +158,7 @@ Reads the schedule ("flights", seasonal plans) of **one** AI managed group. Its 
 | `filters` | **Must contain `aiGroupId` and nothing else.** Missing → `aiGroup_schedule query requires filters.aiGroupId`; extra keys → `aiGroup_schedule query only supports filters.aiGroupId` |
 | `aiGroupId` value | A single positive integer. `29123`, `[29123]`, and `{"in": [29123]}` are all accepted; multiple IDs are not |
 | Pagination | **Ignored.** Returns every schedule for that group in one call. The response omits `page`, `pageSize`, `hasNextPage` |
-| `orderBy` | Ignored |
+| `orderBy` | **Rejected** if non-empty → `aiGroup_schedule does not support orderBy; omit this parameter.` Omit it or pass `[]` |
 
 Consequences for how you use it:
 - **Don't try to page it**, and don't apply the "count by looping pages" rule from the counting section above — `rowCount` here *is* the total number of schedules for the group.
@@ -301,6 +301,8 @@ Field names are **camelCase, no prefix/suffix** (different from `get_ads_perf`!)
 }
 ```
 
+**Amazon IDs in filters are decimal strings.** `amazonCampaignId`, `amazonAdGroupId`, `amazonTargetId`, `amazonKeywordId`, `amazonAdId`, `amazonPortfolioId`, a `campaign`'s `portfolioId` (the Amazon portfolio ID), an `automationRule`'s `amazonCampaignId` and an `aiGroup`'s `portfolioId` take strings, e.g. `{"amazonCampaignId": {"in": ["298539385213868"]}}` - Amazon IDs above 2^53 are rounded by some clients when sent as JSON numbers. No negative values, no leading zeros. Any other filter value sent as a JSON number above 9007199254740991 is rejected; send it as a string. Internal IDs (`campaignId`, `adGroupId`, a `portfolio` row's own `portfolioId`, ...) stay numbers. In responses, a `campaign` row's `portfolioId` and an `automationRule` row's `amazonCampaignId` are strings.
+
 **There are no `AND` / `OR` nodes on this tool.** `filters` is a flat field map: every key is
 treated as a field name, so an `AND` or `OR` key is sent downstream as a field and rejected
 (`filters field not in whitelist`). Consequences:
@@ -377,10 +379,10 @@ as the displayed value. Do not substitute its `Text` companion; see the managed-
         "campaignState": "enabled",
         "biddingStrategy": "autoForSales",
         "targetingType": "auto",
-        "dailyBudget": "50.00",
-        "currentBudget": "0.00",
+        "dailyBudget": 50.00,
+        "currentBudget": 0.00,
         "profileId": "4404871489220462",
-        "portfolioId": 12345,
+        "portfolioId": "12345",
         "aiGroupId": 501
       }
     ],
@@ -390,7 +392,7 @@ as the displayed value. Do not substitute its `Text` companion; see the managed-
     "page": 1,
     "pageSize": 100,
     "hasNextPage": false,
-    "effectiveProfileIds": [4404871489220462],
+    "effectiveProfileIds": ["4404871489220462"],
     "currency": "USD",
     "hint": "Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."
   },
@@ -414,7 +416,7 @@ entity-specific warning comes first, followed by the shared interpretation bound
 | `meta.page` / `meta.pageSize` | int | Pagination state, echoing your request (they echo it even on a zero-row response). **Absent** for `aiGroup_schedule`, `automationRule` and the five suggestion entities (`amcAudience` / `keywordGroup` / `suggestedKeyword` / `suggestedTarget` / `suggestedBid`), which are non-paginated |
 | `meta.total` | int | **Exact** number of matching rows - use this to count, never page for it. **Omitted** when the downstream supplies none (`asin`; `aiGroup` when unknown) and on non-paginated entities |
 | `meta.hasNextPage` | boolean | Whether more pages exist. **Absent** for the non-paginated entities |
-| `meta.effectiveProfileIds` | array[long] | Profile IDs the query ran against — an echo of your request (unauthorized IDs fail the call outright), minus duplicates |
+| `meta.effectiveProfileIds` | array[string] | Profile IDs the query ran against — an echo of your request (unauthorized IDs fail the call outright), minus duplicates |
 | `meta.currency` | string | **Single**-profile query only — that store's resolved currency code. **Omitted on a multi-profile query** (and whenever a row's currency is unresolved); use each row's own `currency`. See "Money is per store" |
 | `meta.hint` | string | Always present on success. Read every sentence. Entity-specific notices may include currency, unstable order, unresolved fields, truncation or unknown select fields; the shared interpretation boundary is appended last |
 

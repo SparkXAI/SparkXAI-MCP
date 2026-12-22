@@ -50,7 +50,9 @@ tables with independent id spaces**, and the discriminator picks the table:
    `businessType` from the ad group id, do not reuse a value across rows.
 4. A **wrong** value does not say "wrong matchType" - it surfaces as
    `Batch rejected: unable to resolve owning campaign ...`. If you see that message,
-   suspect a discriminator before anything else.
+   suspect a discriminator before anything else. `campaignType` abbreviations
+   (`SP` / `SB` / `SD`) are the exception: they are rejected with a field error that lists
+   the full values `sponsoredProducts` / `sponsoredBrands` / `sponsoredDisplay`.
 
 `negativeKeyword`'s `businessType` values are `campaign` and **`adgroup`** - lowercase g,
 unlike the `adGroup` entity name.

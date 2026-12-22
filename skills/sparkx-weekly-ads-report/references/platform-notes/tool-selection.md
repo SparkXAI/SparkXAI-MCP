@@ -19,7 +19,8 @@ Across the two products:
 
 - **Never answer a DSP question from these tools**, or a Sponsored Ads question from the DSP tools.
 - **Never pass an id across.** `profileId` belongs to Sponsored Ads and `advertiserId` to DSP; an
-  AI managed group id from one product never goes into the other product's tools.
+  AI managed group id from one product never goes into the other product's tools. Both are sent as
+  decimal strings (IDs above 2^53 are rounded by some clients when sent as JSON numbers).
 - **Never fold DSP into a Sponsored Ads figure.** No combined spend, sales, ACOS, ROAS or share:
   the two attribute sales differently and may report in different currencies.
 - **When the scope may include DSP and you answered from these tools alone**, say the figures are

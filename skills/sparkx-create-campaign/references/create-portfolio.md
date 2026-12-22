@@ -6,7 +6,7 @@
 
 | Field | Rule |
 |---|---|
-| `profileId` | a positive integer, authorized for this user |
+| `profileId` | a positive decimal **string**, authorized for this user (e.g. `"4404871489220462"`; a JSON number is rejected) |
 | `name` | 1-255 characters **after trimming**; must be unique within the shop |
 
 ## Budget policy: three mutually exclusive modes

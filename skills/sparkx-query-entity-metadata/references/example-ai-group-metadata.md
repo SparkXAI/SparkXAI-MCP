@@ -4,7 +4,7 @@ List currently-running AI managed groups.
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "entity": "aiGroup",
   "filters": {"aiStatus": 1},
   "userContext": "List currently-enabled AI managed groups"
@@ -15,7 +15,7 @@ List currently-running AI managed groups.
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "entity": "aiGroup",
   "filters": {
     "aiGroupName": {"like": "%growth%"},

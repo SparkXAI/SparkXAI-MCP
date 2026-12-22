@@ -8,7 +8,7 @@ description: >-
   budget adjustment, AI auto-adjustment, pause/enable records, operation audit,
   modification timeline, ad adjustment log
 metadata:
-  version: 1.4.0
+  version: 1.4.1
 ---
 
 # Query Operation Log Skill
@@ -157,7 +157,7 @@ AI's own bid and budget edits on campaigns are ad logs (`changeBy` IN `["ai"]`);
 query returns managed-group changes.
 
 ```json
-{"profileIds": [4404871489220462], "dateStart": "2026-12-01", "dateEnd": "2026-12-03",
+{"profileIds": ["4404871489220462"], "dateStart": "2026-12-01", "dateEnd": "2026-12-03",
  "entities": ["campaign"],
  "operationType": {"operator": "NOT_IN", "values": ["Campaign Label Changed"]},
  "pageSize": 1000, "page": 1, "userContext": "Campaign changes except label noise"}
@@ -210,9 +210,9 @@ bid range or rule configuration as proof of the ceiling or trigger that applied 
   "userContext": "User's original query + agent's reason for calling",
   "dateStart": "YYYY-MM-DD",
   "dateEnd": "YYYY-MM-DD",
-  "profileIds": [1234567890123456],
+  "profileIds": ["1234567890123456"],
   "entities": ["entity_type_list"],
-  "resourceIds": [{"idEntity": "campaign", "ids": [123456]}],
+  "resourceIds": [{"idEntity": "campaign", "ids": ["123456"]}],
   "changeBy": {"operator": "IN", "values": ["ai", "automation"]},
   "actionType": {"operator": "IN", "values": ["Bid Increased"]},
   "operationType": {"operator": "IN", "values": ["Campaign Paused"]},
@@ -226,7 +226,7 @@ bid range or rule configuration as proof of the ceiling or trigger that applied 
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
-| profileIds | array[long] | **Yes** | — | Profile IDs from `get_user_authorized_context` -> `profiles[].profileId`. **All must be authorized** — one unauthorized value fails the whole call; there is no silent intersection |
+| profileIds | array[string] | **Yes** | — | Profile IDs from `get_user_authorized_context` -> `profiles[].profileId`, **as decimal strings** (`"4404871489220462"`); IDs above 2^53 are rounded by some clients when sent as JSON numbers. JSON numbers are rejected. **All must be authorized** — one unauthorized value fails the whole call; there is no silent intersection |
 | dateStart | string | **Yes** | — | Start date `YYYY-MM-DD`. Max span vs `dateEnd` is 90 inclusive calendar days (see `references/platform-notes/dates-and-timezones.md` for the precise off-by-one-safe definition); cannot be more than 15 months before today |
 | dateEnd | string | **Yes** | — | End date `YYYY-MM-DD` |
 | userContext | string | **Yes** | — | User's original query + reason, max 100 chars |
@@ -335,12 +335,12 @@ limit-only response carries `limit` / `truncated` instead and has **no** `totalS
       {
         "entity": "campaign",
         "entityName": "Brand-SP-Auto-US",
-        "amazonEntityId": 298539385213868,
+        "amazonEntityId": "298539385213868",
         "entityId": 298539385213868,
         "operationType": "DailyBudget Increased",
-        "profileId": 4404871489220462,
+        "profileId": "4404871489220462",
         "aiGroupName": "Growth-Group-1",
-        "amazonCampaignId": 298539385213868,
+        "amazonCampaignId": "298539385213868",
         "campaignName": "Brand-SP-Auto-US",
         "campaignType": "sponsoredProducts",
         "amazonAdGroupId": null,
@@ -361,7 +361,7 @@ limit-only response carries `limit` / `truncated` instead and has **no** `totalS
     "page": 1,
     "pageSize": 100,
     "hasNextPage": false,
-    "effectiveProfileIds": [4404871489220462],
+    "effectiveProfileIds": ["4404871489220462"],
     "hint": "Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."
   },
   "requestId": "a1b2c3d4e5f6"
@@ -388,8 +388,8 @@ The pagination fields differ by mode, and they all live under **`meta`**: **Mode
 | `campaign` / `adGroup` / `target` / `placement` | **many** | **UTC** | `2026-08-24 07:01:06` (UTC) |
 
 Verified on one pause record for a US profile (`America/Los_Angeles`, UTC-7 in August):
-- `profileIds: [4404871489220462]` → `"2026-08-24 00:01:06"`
-- `profileIds: [4404871489220462, 2618208845223116]` → `"2026-08-24 07:01:06"`
+- `profileIds: ["4404871489220462"]` → `"2026-08-24 00:01:06"`
+- `profileIds: ["4404871489220462", "2618208845223116"]` → `"2026-08-24 07:01:06"`
 
 Same event, 7 hours apart — exactly the LA daylight-saving offset.
 
@@ -417,7 +417,7 @@ The MCP layer does no conversion; this is how the log data itself is returned.
 | `meta.limit` | int | **Mode B only.** The `pageSize` cap actually applied |
 | `meta.truncated` | boolean | **Mode B only. `true` means more matched than `limit` could return.** You cannot page — steer the user to a single entity (→ Mode A), else split the date range into non-overlapping sub-windows, else add filters as a last resort (flagging the result as partial) |
 | `meta.hint` | string | Always present on success. Truncation guidance, when applicable, precedes the shared interpretation boundary |
-| `meta.effectiveProfileIds` | array[long] | Profile IDs the query ran against — an echo of your request (unauthorized IDs fail the call outright) |
+| `meta.effectiveProfileIds` | array[string] | Profile IDs the query ran against — an echo of your request (unauthorized IDs fail the call outright) |
 | `requestId` | string | **Top level.** Trace ID — quote it when reporting a failure to the user. May be absent locally |
 | `meta.currency` | string | Optional roll-up of the rows' currencies: a single code if all rows agree, the literal **`"mixed"`** if they don't, absent if no row carries one. **`"mixed"` is not a currency** — fall back to each row's `currencyCode`, and never sum or format amounts across a mixed result |
 
@@ -457,7 +457,7 @@ next page can come back empty**, which is a normal stop condition, not an error.
 **Query last 7 days of AI auto-adjustment records:**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "dateStart": "2026-07-13",
   "dateEnd": "2026-07-19",
   "changeBy": {"operator": "IN", "values": ["ai"]},
@@ -469,10 +469,10 @@ next page can come back empty**, which is a normal stop condition, not an error.
 **All operations on a specific campaign (resolve name to ID first via get_entity_metadata, then):**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",
-  "resourceIds": [{"idEntity": "campaign", "ids": [298539385213868]}],
+  "resourceIds": [{"idEntity": "campaign", "ids": ["298539385213868"]}],
   "pageSize": 1000,
   "userContext": "Full change history for this campaign"
 }
@@ -481,7 +481,7 @@ next page can come back empty**, which is a normal stop condition, not an error.
 **Budget increases made by people (not AI/automation):**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",
   "entities": ["campaign"],
@@ -554,12 +554,12 @@ returns nothing at all**: no hint, no status, no limitation code. You are the on
 - **Every requested `profileId` must be authorized** — one bad value fails the whole call (`Requested profileIds contain unauthorized values`); nothing is silently dropped
 - An out-of-range `pageSize` (≤0, or over the max: 1,000, or 10,000 for `aiGroup`-only) or a `page` ≤ 0 is an **error** (`invalid_params`), not clamped — the same as `get_ads_perf`/`get_entity_metadata`; floor any computed value at 1
 - `changeBy`, `actionType`, and `operationType` must be passed as objects with explicit `operator`/`values` (not bare arrays). **Incomplete filters are rejected with `invalid_params`** (no longer silently ignored): a missing `operator`, or `values` that is `null` / an empty array / all-`null`, all fail — build the full `{"operator": "IN", "values": [...]}` object (`NOT_IN` for `actionType` / `operationType`) or omit the filter entirely.
-- **`resourceIds` is strictly validated too**: each item must be an object with `idEntity` and an `ids` array of numbers — a missing `idEntity`, a non-numeric ID, or a non-array `ids` returns `invalid_params` (previously such items were silently dropped, e.g. "3 IDs requested, only 2 queried"). **Exception:** an explicit `ids: null` is a *reserved* value meaning "no ID restriction" (different from `[]`, which means the scope genuinely has no results) — it is accepted, not rejected.
+- **`resourceIds` is strictly validated too**: each item must be an object with `idEntity` and an `ids` array — for `campaign` / `adGroup` / `keyword` / `target` / `portfolio` the ids are **Amazon IDs as decimal strings** (`"298539385213868"`; numbers are rejected because IDs above 2^53 are rounded by some clients when sent as JSON numbers), for `aiGroup` / `productLine` local IDs as numbers or strings. A missing `idEntity`, a non-numeric ID, or a non-array `ids` returns `invalid_params` (previously such items were silently dropped, e.g. "3 IDs requested, only 2 queried"). **Exception:** an explicit `ids: null` is a *reserved* value meaning "no ID restriction" (different from `[]`, which means the scope genuinely has no results) — it is accepted, not rejected.
 - To find a resource by name (campaign name, keyword text, ASIN) rather than ID, resolve it first via `get_entity_metadata`, then pass the ID into `resourceIds`
 - No server-side aggregation (`groupBy`) — aggregate client-side after pulling rows, splitting non-overlapping date windows whenever `truncated=true`
 - When `profileIds` spans multiple stores, map each row's `profileId` to a `profileName` before describing results
 - Amounts in `previousValue`/`newValue` are always local currency — read the row's `currencyCode`, don't assume USD. The optional top-level `currency` may be the literal `"mixed"` on cross-store results; that's a marker, not a currency
-- `placementTypes` has exactly 4 confirmed values — don't invent additional ones
+- `placementTypes` has exactly 6 values (listed in `references/field-reference.md`) — don't invent additional ones. Amazon Business adjustment is not one of them: it is a `campaign` operation, queried with `entities: ["campaign"]` + `operationType`
 - On error, check `errorType` and handle per the guidance above (e.g. `rate_limited` means wait `retryAfterSeconds` before retrying, not that the question is unanswerable)
 
 ## Reference Docs

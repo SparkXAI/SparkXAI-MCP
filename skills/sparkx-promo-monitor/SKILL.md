@@ -13,7 +13,7 @@ description: >-
   before the event (use sparkx-promo-prep), not for restoring afterwards (use
   sparkx-promo-reset), and not for ordinary days (use sparkx-edit-ads / ad-hoc analysis).
 metadata:
-  version: 1.1.0
+  version: 1.1.1
 ---
 
 # Promo Monitor (大促中盯盘)

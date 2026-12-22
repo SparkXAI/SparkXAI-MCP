@@ -8,7 +8,7 @@ description: >-
   group (use sparkx-edit-ai-group), editing config (use sparkx-edit-ai-group), or creating a group (use
   sparkx-create-ai-group).
 metadata:
-  version: 1.1.0
+  version: 1.1.1
 ---
 
 # Delete AI Managed Group
@@ -62,7 +62,7 @@ live campaigns.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `profileId` | long | **Yes** | Shop ID from `get_user_authorized_context` |
+| `profileId` | string | **Yes** | Shop ID from `get_user_authorized_context`, a decimal string (IDs above 2^53 are rounded by some clients when sent as JSON numbers.) |
 | `aiGroupId` | long | **Yes** | The group to delete |
 | `type` | int | **Yes** | `1`=release (unbind), `2`=migrate to target |
 | `targetAiGroupId` | long | **type=2 only, required** | Destination group for migration; must exist |

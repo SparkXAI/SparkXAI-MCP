@@ -58,7 +58,7 @@ Consequence: never pad `profileIds` "to be safe". Send exactly the profiles the 
 { "isError": false,
   "toolName": "batch_update_ads",
   "data": { },
-  "meta": { "effectiveProfileIds": [4404871489220462], "hint": "..." },
+  "meta": { "effectiveProfileIds": ["4404871489220462"], "hint": "..." },
   "requestId": "..." }
 ```
 
@@ -120,7 +120,7 @@ retry blindly.**
 | `business_error` | Downstream or query-execution failure, **and all confirmation-token errors** (expired, wrong user, parameters changed, service down). Read the message and branch: unknown field -> fix it; result set too large -> narrow; execution timeout -> narrow and retry; server is busy -> retry later; internal error -> likely transient |
 | `ambiguous_write` | State unknown - verify, do not retry (above) |
 | `write_operation_failed` | The downstream write was rejected |
-| `timeout` | Narrow the batch and retry, **after** reading the entities back |
+| `timeout` | Read the entities back first, then resend **only** the items whose value did not change, as a smaller batch |
 | `rate_limited` | Wait `retryAfterSeconds`; do not retry immediately |
 | `scope_missing` / `permission_denied` | Not authorized - stop and tell the user (above) |
 | `token_invalid` / `api_not_authorized` | Auth problem - the user must re-authenticate |
@@ -164,6 +164,20 @@ plan against rather than something you can count on being off.
 A confirmation flow costs **two** calls, and a write/read-back loop adds a read each time. A
 serial pass over many entities will hit the ceiling - batch instead of looping, and honour
 `retryAfterSeconds` on `rate_limited`.
+
+- **`rate_limited` means the call did not run.** Nothing was written, and a `confirmToken`
+  sent with it was not consumed. Wait the `retryAfterSeconds` it returns - the deployed limit
+  can differ from the number above, and the returned wait wins - then send the same call once.
+  Do not retry immediately or in a loop.
+- **A two-phase confirmation uses two calls** of the write budget (preview and execution).
+  Read-backs through `get_entity_metadata` use that read tool's own budget.
+- **Same value on many objects -> one batch call**, up to the tool's batch limit, not one call
+  per object. Loop one object at a time only when the values differ per object, and pace that
+  loop.
+- **One writer per tenant at a time.** The tenant budget is shared by every user and agent in
+  the tenant, so parallel writers throttle each other - run them one after another.
+- **If a long run keeps hitting `rate_limited`,** tell the user it is being throttled and how
+  far it got. Do not stop half way without saying which items are done.
 
 ## Verify - the envelope is not proof
 

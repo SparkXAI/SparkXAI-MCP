@@ -81,11 +81,14 @@ decision: money moved between them. Ask once about the pair, not about each half
 
 ### Portfolio caps
 
-1. `get_entity_metadata(entity='portfolio')`: `portfolioBudget`, `portfolioBudgetType`
-   (`dateRange` / `monthlyRecurring`), `portfolioEndDate`, state.
+1. `get_entity_metadata(entity='portfolio')`: `amazonPortfolioId`, `portfolioBudget`,
+   `portfolioBudgetType` (`dateRange` / `monthlyRecurring`), `portfolioEndDate`, state.
 2. Spend so far in the cap's period: `get_ads_perf`, `factEntity: campaign`,
    `select: ["portfolio.portfolioId_"]` over the cap's period to date (this month for
-   `monthlyRecurring`; the date range for `dateRange`).
+   `monthlyRecurring`; the date range for `dateRange`). Join the two on the **Amazon** id:
+   the perf row's `portfolioId` is the Amazon portfolio id and equals the metadata row's
+   `amazonPortfolioId` (compare as strings). The portfolio row's own `portfolioId` is an internal
+   id and never matches - joining on it finds no spend and misses every capped portfolio.
 3. Need until the event ends = spend so far + the portfolio's normal daily spend x days to
    the warm-up + the portfolio's share of each event day's `dayBudget` (its campaigns' share of
    Recent 14 spend) summed over the event days. It uses the day budgets, not the plan's raises,
@@ -325,5 +328,5 @@ change a limit.
    `targetOptimization` takes the six `*BlackList*` fields as well as its three switches and
    intensity fields, and an omitted exclusion field is inherited field by field (a new schedule
    from the group, an updated one from itself). Only `brandOptimization` is still stripped - the
-   group's brand setting applies in every period. An omitted *switch* is still sent as `0`
+   group's brand setting applies in every period. An omitted *switch* is inherited the same way
    (`sparkx-edit-ai-group` SKILL.md, schedule rule 2).

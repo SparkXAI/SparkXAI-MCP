@@ -52,6 +52,13 @@ data at all. When the two differ, the share is **not** own-column over market-co
 same period, and reading it as one understates the share. The response says so in its notes
 when it happens - relay that rather than presenting the ratio as a clean share.
 
+`asinCount` is an SQP column on `marketSearchQuery` weekly rows (`aggregate: false`) only: how
+many of **this store's own** ASINs have an SQP row for that term in that week (within the ASINs
+the user may see and any `asins` filter). ⚠️ **It is not a competitor count** and says nothing
+about how many listings the market has on the term. Supplemented market rows carry `0` - the
+store had no SQP row there. Aggregated rows, `marketAsinQuery` rows, `marketOnly` rows and
+`get_aba_search_term_rank` do not return it.
+
 ## Selecting terms
 
 | Parameter | Rule |
@@ -206,7 +213,6 @@ the budget), and if it still comes back `UNAVAILABLE`, say the ABA columns could
 | `abaTop1ConversionShare` / `abaTop2ConversionShare` / `abaTop3ConversionShare` | Each one's share of the term's conversions, already 0-100 |
 | `abaTop3TotalClickShare` | The three together - how concentrated the term is |
 | `abaTop3TotalConversionShare` | The three together, on conversions |
-| `asinCount` | How many ASINs the term had that week (context for the shares above) |
 
 They answer "how much did the market want this search, which way is it moving, and is it owned
 by a few listings".

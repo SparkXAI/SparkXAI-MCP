@@ -107,9 +107,9 @@ TotalSalesAmount、OrderCount、Sessions、PageViews、TACOS、UnitSessionPercen
 
 ## 按维度实体区分的约束
 
-### productAd 维度 — 仅适用于 SP（sponsoredProducts）广告类型
+### productAd — 同时包含 SP 和 SD
 
-推广商品（productAd）维度只对 sponsoredProducts (SP) 广告类型适用，查询相关此维度字段时应对广告类型设置 filter 限制为 SP。
+`factEntity: productAd` 的行同时包含 SP 和 SD 的推广商品。只要 SP 时，把 `p.campaignType_` 过滤为 `sponsoredProducts`。
 
 ---
 

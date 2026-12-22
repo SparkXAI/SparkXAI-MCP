@@ -2,7 +2,7 @@
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "entity": "profile",
   "userContext": "View the user's list of stores"
 }

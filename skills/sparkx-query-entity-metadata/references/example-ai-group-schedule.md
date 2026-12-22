@@ -8,7 +8,7 @@ Reads all schedules ("flights") of **one** AI managed group. This entity has a s
 {
   "userContext": "Find the managed group named Summer Push",
   "entity": "aiGroup",
-  "profileIds": [2618208845223116],
+  "profileIds": ["2618208845223116"],
   "filters": {"aiGroupName": {"like": "%Summer Push%"}},
   "select": ["aiGroupId", "aiGroupName", "campaignType", "aiStatus", "targetType", "targetAcos", "aiPersonality"]
 }
@@ -22,7 +22,7 @@ Keep `targetType` / `targetAcos` / `aiPersonality` from this row — weekly sche
 {
   "userContext": "Show the schedule for managed group 29123",
   "entity": "aiGroup_schedule",
-  "profileIds": [2618208845223116],
+  "profileIds": ["2618208845223116"],
   "filters": {"aiGroupId": 29123}
 }
 ```
@@ -35,7 +35,7 @@ Keep `targetType` / `targetAcos` / `aiPersonality` from this row — weekly sche
 | `filters` | **`aiGroupId` only.** Missing → `aiGroup_schedule query requires filters.aiGroupId`. Any extra key → `aiGroup_schedule query only supports filters.aiGroupId` |
 | `aiGroupId` form | Single positive integer. `29123`, `[29123]`, `{"in": [29123]}` all work; two IDs do not |
 | Pagination | Ignored — every schedule comes back in one call. Response has no `page` / `pageSize` / `hasNextPage` |
-| `orderBy` | Ignored |
+| `orderBy` | **Rejected** if non-empty → `aiGroup_schedule does not support orderBy; omit this parameter.` Omit it or pass `[]` |
 
 Things this rules out:
 - **No cross-group query.** One `aiGroupId` per call — loop serially for several groups.

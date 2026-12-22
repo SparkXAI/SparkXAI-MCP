@@ -10,7 +10,7 @@ Fix the scope before quoting any figure, and label every figure with the scope t
 
 | Grain | Can answer | Cannot answer |
 |---|---|---|
-| `productAd` (ASIN-specific, **SP only**) | This ASIN's spend, attributed sales, orders, and which campaigns carry it | How any single keyword or search term performed **for this ASIN** — Amazon does not attribute at term × product. **And nothing at all about SB or SD**: the promoted-product dimension exists for Sponsored Products alone, so filter `campaignType` to `sponsoredProducts` whenever a `productAd.*` field is selected |
+| `productAd` (ASIN-specific, **SP and SD**) | This ASIN's spend, attributed sales, orders, and which campaigns carry it | How any single keyword or search term performed **for this ASIN** — Amazon does not attribute at term × product. **And nothing about SB**: SB has no rows here. Rows mix SP and SD, so split or filter on `p.campaignType_` |
 | `adGroup` / `campaign` containing it | Targeting mix, search terms, placements, audience structure around this ASIN | That those results belong to this ASIN, when the group holds other products |
 | `target` / `searchTerm` | Which entrances the group bought, at what cost | The split of those entrances across the group's products |
 | `asin` (business) | Total sales, sessions, TACOS, Buy Box — the denominator advertising sits inside | Why any of them moved |

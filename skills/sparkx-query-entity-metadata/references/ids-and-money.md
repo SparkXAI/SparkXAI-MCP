@@ -110,13 +110,13 @@ A multi-profile read looks like this - note there is **no `meta.currency`**:
   "toolName": "get_entity_metadata",
   "data": {
     "rows": [
-      {"profileId": "111", "campaignId": 1, "dailyBudget": "100.00", "currency": "USD"},
-      {"profileId": "222", "campaignId": 2, "dailyBudget": "10000", "currency": "JPY"}
+      {"profileId": "111", "campaignId": 1, "dailyBudget": 100.00, "currency": "USD"},
+      {"profileId": "222", "campaignId": 2, "dailyBudget": 10000, "currency": "JPY"}
     ],
     "rowCount": 2
   },
   "meta": {
-    "effectiveProfileIds": [111, 222],
+    "effectiveProfileIds": ["111", "222"],
     "hint": "Amounts remain in each profile's local currency. Use each row's currency and do not compare or sum across currencies without explicit conversion. Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."
   }
 }

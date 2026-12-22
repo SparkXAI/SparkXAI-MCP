@@ -19,7 +19,7 @@ like a follow-up.
 **a. This-period ASIN performance**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "asin",
   "dateStart": "{window start}",
   "dateEnd": "{window end}",
@@ -121,7 +121,7 @@ Either way, fix the call rather than interpreting the result. A portfolio-level 
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "asin",
   "dateStart": "{the Monday 12 complete weeks back}",
   "dateEnd": "{the Sunday of the last complete week}",

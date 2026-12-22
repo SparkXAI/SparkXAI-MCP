@@ -10,7 +10,7 @@ description: >-
   negatives or harvest decisions use sparkx-search-term-diagnosis.
   For store-, category- or brand-level SQP analysis use sparkx-sqp-insight.
 metadata:
-  version: 1.1.0
+  version: 1.2.0
 ---
 
 # ASIN Deep Dive
@@ -62,7 +62,7 @@ language the user asked in, and set `get_ads_perf`'s `language` parameter to mat
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `asin` | string | **Yes** | — | The ASIN to diagnose. A parent ASIN switches the report to parent mode (all children covered) |
-| `profileIds` | array[long] | No | — | Resolved the same way as the rest of the family; the ownership gate below must pass before anything is pulled |
+| `profileIds` | array[string] | No | — | Resolved the same way as the rest of the family; the ownership gate below must pass before anything is pulled |
 | `granularity` | enum | No | inferred | `asin` \| `parentAsin`. Inferred from whether `asin` resolves to a parent; state which mode you ran in |
 | `dateStart` / `dateEnd` | string (`YYYY-MM-DD`) | No | Trailing 30 days ending yesterday | The analysis window. The comparison window is the immediately preceding equal-length period |
 | `focus` | enum | No | `balanced` | `balanced` \| `traffic` \| `structure` \| `acos` \| `variants` — which module to go deepest on. `balanced` gives all of them equal depth |
@@ -129,7 +129,13 @@ section with the period that produced it, and never compute a ratio that mixes t
 `entity=asin`, `reportType=1` (similar) or `2` (related), and `All_Product_List` permission.
 It returns a current, daily offline top-60 list per report type, not all competitors or a
 historical comparison. An empty report with no update time is not proof of no competitors;
-`star` is the star rating, while `rating` is the review count.
+`star` is the star rating, while `rating` is the review count. Every row also carries the own
+product as `ownAsin`, `ownPrice`, `ownStar` and `ownRating`; compare against those instead of
+fetching the own product separately. `ownAsin` is the one child ASIN the report picked (often
+not the parent), and all own values belong to it. `ownPrice` is the price captured at report
+time alongside the competitor prices, not today's price. `ownStar` / `ownRating` are omitted,
+with a `meta.hint`, when the report has no rating for the own product: say so rather than
+reading it as zero stars. With no rows there are no own fields either.
 
 ⚠️ **`get_peer_benchmark` has no ASIN-level and no campaign-level grain.** A row is
 brand x browse category x ad product x campaign goal, and its own value is the brand's total.
@@ -219,7 +225,10 @@ should change is a managed-group audit, not part of this report.
 
 ## Step 4 · Output
 
-Markdown by default. Lead with the answer, not the method:
+Deliver one self-contained HTML file built per [`report-format.md`](references/report-format.md):
+KPI cards, inline charts, the tables each section needs, and the ad framework mind map. The
+Markdown below fixes its sections and their order, and is what you deliver when the host cannot
+create a file. Lead with the answer, not the method:
 
 ```
 # ASIN 诊断 · {asin} · {date_start} ~ {date_end}
@@ -278,5 +287,6 @@ out whether this report was right.
 | [`references/data-contract.md`](references/data-contract.md) | Call-level rules: the two ID systems, disallowed joins, per-entity notes, pagination, the operation-log completeness gate, metric recomputation |
 | [`references/evidence-scope.md`](references/evidence-scope.md) | What each data grain can and cannot prove. Read before quoting any figure |
 | [`references/sellersprite-fallback.md`](references/sellersprite-fallback.md) | The three substitute analyses when SellerSprite is absent, and what each cannot answer |
+| [`references/report-format.md`](references/report-format.md) | The HTML report: page rules, components by section, the ad framework mind map, writing rules, pre-delivery checks |
 | [`references/ad-structure.md`](references/ad-structure.md) | Targeting mix, duplicate bidding, concentration, and the CPC/CVR/CPA joint rule |
 | [`references/platform-notes.md`](references/platform-notes.md) | Shared platform behaviour (auth, errors, pagination, currency) |

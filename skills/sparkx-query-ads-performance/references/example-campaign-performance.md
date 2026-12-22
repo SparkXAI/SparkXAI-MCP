@@ -4,7 +4,7 @@ Top 10 campaigns by spend over a 30-day window, enabled campaigns only, with cam
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",

@@ -11,7 +11,7 @@ description: >-
   creates the group itself - it is NOT for enabling or editing an existing group (use
   sparkx-edit-ai-group) or deleting one (use sparkx-delete-ai-group).
 metadata:
-  version: 1.3.0
+  version: 1.3.1
 ---
 
 # Create AI Managed Group
@@ -102,13 +102,11 @@ confirm the meaning first, then use the ad-type reference to pick the field.
 - **AI on/off at creation**: AI starts on unless the user asks otherwise (staged flows
   excepted) - see "AI on vs off at creation" below and the preview step.
 - **"ACOS 优先模式 / strict ACOS / ACOS priority"** (`bidPerformanceStrictAcosStatus`) - a
-  sub-switch of 按表现调价, **SP and SB**. Saving it checks no other setting (`targetType`,
-  `bidPerformanceStatus` and personality are not validated); it only takes effect with
-  `bidPerformanceStatus=1` in AI mode, and the page also says it needs
-  an AI personality of at least `3` on 按表现调价 - which
+  sub-switch of 按表现调价, **SP only**, and only triggers with `targetType=2` +
+  `bidPerformanceStatus=1` + an AI personality of at least `3` on 按表现调价 - which
   field that is depends on the account: group-level `aiPersonality` on legacy
   accounts, `bidPerformanceAiPersonality` where personality is set per action space
-  ([`references/ai-personality.md`](references/ai-personality.md); this personality rule is the page's wording, unverified for SP and SB). It's a tradeoff (may underspend / reduce
+  ([`references/ai-personality.md`](references/ai-personality.md)). It's a tradeoff (may underspend / reduce
   orders) - confirm with the user before enabling. See
   [`references/coupling-rules.md`](references/coupling-rules.md).
 
@@ -120,7 +118,7 @@ confirm the meaning first, then use the ad-type reference to pick the field.
      Each row has both `campaignId` (internal auto-increment int) and
      `amazonCampaignId` (Amazon's long string ID). **Always send `campaignId` into
      `campaignIds`; never `amazonCampaignId`** - the Amazon ID is a ~20-digit value
-     that overflows the int32 the tool expects and the call fails. The lookup also
+     that is not an internal ID. `create_sd_ai_managed_group` rejects it (any value above 2147483647 is a parameter error); `save_sp_sb_ai_managed_group` has no such range check, so an Amazon ID can return success with nothing bound - for SP/SB always read back membership (step 6). The lookup also
      gives each campaign's `campaignType` (routing) and `aiGroupId` (conflict check).
      - **A `campaignId` from `get_ads_perf` may be the Amazon long ID, not the internal
        one.** Never feed a `campaignId` taken from `get_ads_perf` straight into
@@ -209,6 +207,13 @@ confirm the meaning first, then use the ad-type reference to pick the field.
    > `smartCreationName`/`aiGroupName`); only create again if it truly does not exist.
    > A blind retry creates a duplicate group.
 
+   **Creating many groups in one run.** Create them one call at a time and pace the calls
+   (see the rate-limit bullets under "Response envelope" in [`references/managed-group-platform-notes.md`](references/managed-group-platform-notes.md)). Before the run, and again before resuming after
+   `rate_limited`, a timeout or an interrupted session, list the profile's groups with
+   `get_entity_metadata(entity='aiGroup')` and skip every name that already exists exactly.
+   `aiGroupName is exist` on a resumed run means an earlier attempt already created that
+   group: report it as created, do not rename it and resend.
+
    **Before sending, self-validate the front-end-only rules MCP bypasses** (see
    managed-group-platform-notes "MCP bypasses the platform UI's validation"):
    - **Action-space support** - only enable a capability that supports AI for this ad
@@ -241,7 +246,7 @@ confirm the meaning first, then use the ad-type reference to pick the field.
      real budget couplings are: **SD budget** = `budgetChange` + `budget`; **SD dynamic
      budget is unsupported** (omit `budgetDynamicStatus`, `numType`, and `num`); **SP/SB
      dynamic budget** = the
-     action-space switch + `budgetNumType` + `budgetNum`. (`acosType`/`budgetType`/
+     action-space switch + `numType` + `num`. (`acosType`/`budgetType`/
      `budgetRatio` are **edit/batch** fields - do **not** put them in a create call.)
      Catch these up front rather than leaning on the backend error.
    - **Word-list settings are writable, and so are three target switches.** Do not send branded,
@@ -250,7 +255,9 @@ confirm the meaning first, then use the ad-type reference to pick the field.
      from `get_keyword_list` (1-10 IDs, non-rule-based, linked to this profile), and the list itself
      is managed with the `manage-keyword-list` skill. A list **replaces** the current one; turning a
      switch to `1` requires its `MatchType` in the same request; `competitorStatus=1` requires
-     `brandedStatus=1`. Details in [`references/coupling-rules.md`](references/coupling-rules.md).
+     `brandedStatus=1`. **With `brandedStatus=1`, every campaign in the group (SP auto-targeting
+     excepted) needs a traffic type - send the missing ones in `request.campaignTrafficTypes`, or
+     the whole request is rejected.** Details in [`references/coupling-rules.md`](references/coupling-rules.md).
      Also inside `aiActionSettings`: `targetHarvestStatus`
      (`0`=off, `1`=on, `2`=on and also add harvested terms as exact negatives),
      `negativeTargetStatus` (`0`/`1`) and `targetPausedAddStatus` (`0`/`1`, **SP only**; non-zero on
@@ -383,6 +390,7 @@ A managed group **can** now be created from a platform template via `templateId`
   rules over (see `sparkx-edit-ai-group`).
 - **Templates are not tied to an ad type; on an SB group the SP-only switches are turned off.**
   If the template has any SP-only switch on (`bidAmazonBusinessStatus`, `btbRangeStatus`,
+  `bidPerformanceStrictAcosStatus`, `bidAdPlaceStatus`/`bidAdPlaceRangeStatus`,
   `structPauseProductStatus`/`structPauseCampaignStatus`), the SB create still succeeds: the
   server turns those switches off and the response summary lists them (`... template switches
   not supported for sponsoredBrands were turned off: <fields>`). Most system templates are

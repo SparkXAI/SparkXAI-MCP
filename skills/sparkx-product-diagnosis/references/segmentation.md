@@ -110,8 +110,8 @@ from d1 - so neither needs another call:
 - **"Is it spending right now?"** — **a different claim, and the period total does not support it.**
   `Spend` over the window is history; it is equally consistent with delivery that stopped a
   fortnight ago. Only same-period evidence lets you write "still spending" — **and it has to be at
-  this ASIN's own grain**. For SP that is `factEntity: productAd` with `timeGranularity: daily`;
-  a shared campaign's daily spend may belong entirely to its other products. For SB and SD there
+  this ASIN's own grain**. For SP and SD that is `factEntity: productAd` with `timeGranularity: daily`;
+  a shared campaign's daily spend may belong entirely to its other products. For SB there
   is no product grain at all, so the most that can be said is that **the carrying campaign** spent,
   labelled as the campaign's figure. Name the days either way.
   Without it, write **"out of stock, ads still enabled — verify current delivery"** and leave it

@@ -1,26 +1,27 @@
 {
   "$schema_note": "Machine-readable manifest of SparkX AI MCP official skills. Version fields must stay in sync with each skill's SKILL.md frontmatter (`metadata.version`). `toolFamily` is the tool family a Skill belongs to (`sa` = Sponsored Ads, `dsp` = Amazon DSP), and `required` is scoped to it: a customer who uses only one family installs only that family's required Skills.",
   "manifest_version": 1,
-  "updated_at": "2026-12-17",
+  "updated_at": "2026-12-22",
   "release": "v1.5.0",
   "skills": [
     {
       "name": "sparkx-query-ads-performance",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "toolFamily": "sa",
       "required": true,
       "mcp_tools": [
-        "get_ads_perf"
+        "get_ads_perf",
+        "get_ads_report"
       ],
       "scopes": [
         "amazon_sa_performance_data:read"
       ],
       "path": "sparkx-query-ads-performance",
-      "description": "Query advertising performance metrics: spend, clicks, sales, ACOS, ROAS, trends, rankings, period comparison, plus hourly (AMS), keyword-placement, and Vendor ASIN (shipped/ordered, distributorView/sellingProgram) breakdowns."
+      "description": "Query Amazon Business placement, campaign audience reports, and advertising performance metrics: spend, clicks, sales, ACOS, ROAS, trends, rankings, period comparison, plus hourly (AMS), keyword-placement, and Vendor ASIN (shipped/ordered, distributorView/sellingProgram) breakdowns."
     },
     {
       "name": "sparkx-query-entity-metadata",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "toolFamily": "sa",
       "required": true,
       "mcp_tools": [
@@ -34,7 +35,7 @@
     },
     {
       "name": "sparkx-query-operation-log",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "toolFamily": "sa",
       "required": true,
       "mcp_tools": [
@@ -48,7 +49,7 @@
     },
     {
       "name": "sparkx-create-ai-group",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "toolFamily": "sa",
       "required": true,
       "mcp_tools": [
@@ -66,7 +67,7 @@
     },
     {
       "name": "sparkx-edit-ai-group",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "toolFamily": "sa",
       "required": true,
       "mcp_tools": [
@@ -84,7 +85,7 @@
     },
     {
       "name": "sparkx-delete-ai-group",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "toolFamily": "sa",
       "required": true,
       "mcp_tools": [
@@ -98,7 +99,7 @@
     },
     {
       "name": "sparkx-edit-ads",
-      "version": "1.3.2",
+      "version": "1.3.3",
       "toolFamily": "sa",
       "required": true,
       "mcp_tools": [
@@ -112,7 +113,7 @@
     },
     {
       "name": "sparkx-create-campaign",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "toolFamily": "sa",
       "required": true,
       "mcp_tools": [
@@ -131,7 +132,7 @@
     },
     {
       "name": "sparkx-manage-keyword-list",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -148,7 +149,7 @@
     },
     {
       "name": "sparkx-query-market-data",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -166,7 +167,7 @@
     },
     {
       "name": "sparkx-weekly-ads-report",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -184,7 +185,7 @@
     },
     {
       "name": "sparkx-monthly-ads-report",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -202,7 +203,7 @@
     },
     {
       "name": "sparkx-ads-structure-analysis",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -218,7 +219,7 @@
     },
     {
       "name": "sparkx-product-diagnosis",
-      "version": "1.3.0",
+      "version": "1.3.1",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -236,7 +237,7 @@
     },
     {
       "name": "sparkx-asin-deep-dive",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -316,7 +317,7 @@
     },
     {
       "name": "sparkx-promo-prep",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -340,7 +341,7 @@
     },
     {
       "name": "sparkx-promo-monitor",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -388,7 +389,7 @@
     },
     {
       "name": "sparkx-ai-managed-audit",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -406,7 +407,7 @@
     },
     {
       "name": "sparkx-manage-sa-labels",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -424,7 +425,7 @@
     },
     {
       "name": "sparkx-query-dsp",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "toolFamily": "dsp",
       "required": true,
       "mcp_tools": [

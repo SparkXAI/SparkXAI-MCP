@@ -6,9 +6,10 @@ fail / fall back to unintended defaults) unless you also send their companion fi
 When enabling one, include the whole set. These are front-end-enforced linkages; MCP
 won't enforce them, so you must. (Exact field names: `field-reference.md`.)
 
-- **Dynamic budget** (`budgetDynamicStatus=1`) -> also `budgetNumType`
-  (`1`=percentage / `2`=fixed) and `budgetNum` (the value). Value bounds (the batch path
-  uses `budgetDynamicStatus`/`numType`/`num`): `num > 0`; `numType=1` (percentage)
+- **Dynamic budget** (`budgetDynamicStatus=1`) -> also `numType`
+  (`1`=percentage / `2`=fixed) and `num` (the value); single-group and batch paths use the
+  same names. **SP/SB only** - SD rejects a non-zero `budgetDynamicStatus` and any
+  `numType`/`num`. Value bounds: `num > 0`; `numType=1` (percentage)
   `num <= 1000`; `numType=2` (fixed) `num <= 100000`.
   **Use percentage mode (`1`) whenever the operation spans stores in different currencies** -
   a fixed amount has no single meaning across currencies, and nothing on the backend stops
@@ -67,8 +68,9 @@ won't enforce them, so you must. (Exact field names: `field-reference.md`.)
 
 **按表现调预算** (`DYNAMIC_BUDGET`) - the value is an **increase cap on top of the current
 budget, NOT a target**. Mode `1`=percentage (`+num%`), `2`=fixed (`+num` in the store currency). **Fields by
-path:** SP/SB action space `budgetDynamicStatus`+`budgetNumType`+`budgetNum`; SD
-`budgetDynamicStatus`+`numType`+`num`; batch = per the `DYNAMIC_BUDGET` schema.
+path:** SP/SB action space `budgetDynamicStatus`+`numType`+`num`; batch = per the
+`DYNAMIC_BUDGET` schema (SP/SB only). **SD does not support it**: `edit_sd_ai_managed_group`
+rejects a non-zero `budgetDynamicStatus` and any `numType`/`num` (see `edit-sd.md`).
 
 **预算重新分配** (`BUDGET_REDISTRIBUTE`) - a switch that **changes the scope of 按表现调预算**.
 **Fields by path:** SP/SB action space `budgetRedistributeStatus`; SD
@@ -117,16 +119,12 @@ Page name **"ACOS 优先模式 / ACOS priority mode"** (a.k.a. Strict ACOS / str
 a **checkbox under 按表现调价 (bid-by-performance)** that makes the AI cut bids harder and
 faster when ACOS is badly off target. Field: `bidPerformanceStrictAcosStatus` (`0`/`1`).
 
-- **SP and SB** - SD does not support it; don't send it for SD.
-- **Saving it checks nothing else.** The backend no longer validates `targetType`,
-  `bidPerformanceStatus` or personality when the switch is turned on (SP and SB alike), so a
-  successful save does not prove it is working. **`targetType` is not a condition** - it can be
-  on under any objective.
-- **It takes effect only with performance bidding on in AI mode** (`bidPerformanceStatus=1`,
-  rule 181 not in Rule mode); don't claim it's active otherwise. **The page also says it needs
-  an AI personality of at least `3` on performance bidding** and that 1-2 does not trigger it.
-  That comes from the page's wording and is unverified for SP and SB, so present it as the
-  platform's stated rule. **Which field carries that personality depends on the account.**
+- **SP only** - SB and SD do not support it; don't send it for them.
+- **Requires ALL of these together, or it will NOT trigger** (don't claim it's active
+  otherwise): `targetType=2` (Maintain Stability / 保持订单稳定) **and** `bidPerformanceStatus=1`
+  (performance bidding on, AI mode) **and** an AI personality of at least `3` on performance
+  bidding. Enabling it means setting/confirming all three; a personality of 1-2 never
+  triggers it. **Which field carries that personality depends on the account.**
   - **Legacy accounts**: the group-level `aiPersonality`.
   - **Accounts that set personality per action space**: `bidPerformanceAiPersonality`.
     The group-level `aiPersonality` is still returned by a read on these accounts, but it
@@ -144,7 +142,7 @@ faster when ACOS is badly off target. Field: `bidPerformanceStrictAcosStatus` (`
   don't report it as a silent failure of your call.
 - **It's a tradeoff** - it can **underspend budget and reduce orders** in exchange for
   hitting ACOS. **Confirm this tradeoff with the user before enabling**, and don't turn it
-  on by default for every group.
+  on by default for every stability-target group.
 
 ### Telling the customer whether it is active
 
@@ -158,10 +156,10 @@ used, answer in this order, in product terms:
 2. **Say "ticked but not active", and that this is not an error**: the conditions above are not
    all met, so the AI bids as if the mode were off. Don't stop at "it's on but isn't doing
    anything" - without the reason it sounds broken.
-3. **Read all three conditions before answering, then list each with its current value**:
-   Adjust bids by performance (on, AI mode), the AI personality that drives it (3 or higher,
-   as the page states), Auto Pacing (off). The objective is not a condition - don't list it.
-   Naming only the first unmet one sends the customer to fix it and still see no effect.
+3. **Read all four conditions before answering, then list each with its current value**:
+   Objective (Maintain Stability), Adjust bids by performance (on, AI mode), the AI personality
+   that drives it (3 or higher), Auto Pacing (off). Naming only the first unmet one sends the
+   customer to fix it and still see no effect.
 4. **Use the page's labels**: no field names, no "12 action spaces". Personality is a number
    only - "AI personality: 2" on legacy accounts, "AI personality for Adjust bids by
    performance: 2" on per-action-space accounts - never "Conservative" or another text label.
@@ -193,6 +191,75 @@ Four rules the server enforces:
   accepted here.
 - The UI calls the match types **等于 / 包含** in this context (`1`/`2`), while targeting and harvest
   call the same codes **精确 / 词组**. Same codes, different wording per screen.
+
+### Branded mode needs a traffic type on every campaign
+
+With `brandedStatus=1`, every campaign in the group needs a traffic type: `branded`, `unbranded`
+or `competitor`. **SP auto-targeting campaigns are the exception - they have none and must not be
+sent.** The server checks this before it writes anything: one campaign without a type rejects the
+whole request, and the error names the campaigns (up to 100). This also hits requests that used
+to pass - turning branded or competitor mode on, or changing `campaignIds` on a branded group.
+
+The check runs only when `brandedStatus` is `1` after merging (yours > template > the group's
+current value):
+
+| Request | Campaigns checked |
+|---|---|
+| sends `campaignIds` (create or edit, `[]` included) | exactly those campaigns |
+| edit without `campaignIds`, sending `brandedStatus` / `competitorStatus` (yours or a template's) or `campaignTrafficTypes` | the group's enabled / paused campaigns |
+| create without `campaignIds` | none - and `campaignTrafficTypes` is rejected, there is nothing to attach it to |
+| batch `BRAND_TARGET` with `brandedStatus=1` | the enabled / paused SP / SB campaigns of every group in `ids` |
+| edit sending none of the above (for example only the ACOS target) | not checked |
+
+**Read first, then send what is missing in the same request:**
+
+1. `get_entity_metadata(entity='campaign', filters={"aiGroupId": <id>})` with no `select` returns
+   each campaign's `trafficType` (`""` = not set). If you pass a `select`, add `trafficType` to
+   it. Campaigns you are about to add: read them by `campaignId` with `trafficType` in `select`.
+2. The type is the user's call. Propose one per campaign if the names make it obvious, but get
+   their confirmation before sending.
+3. Send the missing ones in `request.campaignTrafficTypes` - top level of `request`, not inside
+   `aiActionSettings`:
+
+   ```json
+   "campaignTrafficTypes": [
+     {"campaignId": 45444534, "trafficType": "branded"},
+     {"campaignId": 45444535, "trafficType": "unbranded"}
+   ]
+   ```
+
+- `campaignId` is the internal campaign id, the same one `campaignIds` takes. `trafficType` is
+  case-sensitive. `auto` cannot be set, and a type cannot be cleared once set.
+- At most 1000 entries. The same campaign with two different values is rejected.
+- Every entry must be one of the campaigns checked (table above). An entry outside that set, or an
+  SP auto-targeting campaign, rejects the whole request.
+- SP / SB groups only, and only with `brandedStatus=1` after merging. In a batch only
+  `BRAND_TARGET` with `brandedStatus=1` in the same request accepts the field; every other
+  operation rejects it. `save_sp_sb_ai_group_schedule` has no such field.
+- **Traffic types are written first, then the group is saved.** On success the summary ends with
+  `traffic type changes: branded [ids] / unbranded [ids] / competitor [ids]`. The change does not
+  appear in the operation log - verify it by reading `trafficType` back.
+- **Errors - a failed request can still have changed traffic types.** Types are written one
+  value at a time (`branded`, then `unbranded`, then `competitor`), each as its own call, before
+  the group is saved. Read the message to see how far it got:
+
+  | Message | What was written | What to do |
+  |---|---|---|
+  | `Unable to verify campaign traffic types ...` | nothing | retry later |
+  | `Failed to update campaign traffic type '<type>' for campaignIds [...] ... No traffic type was changed` | nothing | retrying the identical request is safe |
+  | `Failed to update campaign traffic type '<type>' for campaignIds [...] ... Already updated: <type> [ids]` | the types listed after `Already updated` **are live**; the named type failed, any later type was not attempted, and the group was not saved (the batch was not run) | retrying the identical request is safe |
+  | `Campaign traffic types were already updated (...), but the AI group save failed` (or `the batch operation failed`) | every traffic type; the group settings were not saved | retrying the identical request is safe |
+  | `Campaign traffic types were already updated (...), but ... timed out and may have already taken effect` | every traffic type; whether the group was saved is unknown | read the group and its campaigns back before retrying |
+
+  Never report any of the last three as "nothing changed". Tell the user which campaigns already
+  have their new type (the ids after `Already updated` / in `traffic type changes`) and, for a
+  partial write, which do not (the failed type's ids and any type after it). For a confirmed
+  failure, tell the user that the group was not saved or the batch was not run. For a timeout,
+  report the group or batch outcome as unknown and verify the current state before retrying.
+- **An SB auto-targeting campaign's type is accepted but not stored.** SB auto campaigns are not
+  exempt, and they read as `targetingType: manual`, so you cannot spot them up front. If an SB
+  campaign still shows `trafficType: ""` after a successful write, this is why: its entry has to
+  be resent on every checked request. Tell the user instead of retrying.
 
 **Three target action switches are supported** (SP/SB, inside `aiActionSettings`):
 

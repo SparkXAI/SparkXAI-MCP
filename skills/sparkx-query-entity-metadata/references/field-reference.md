@@ -15,7 +15,7 @@
 | `portfolio` | AdsListMetadataProvider | Portfolio list |
 | `placement` | AdsListMetadataProvider | Placement list |
 | `aiGroup` | AiGroupMetadataProvider | AI managed group list. Response is a **projection of the currently effective config** — see [`ai-group-effective-config.md`](ai-group-effective-config.md) |
-| `aiGroup_schedule` | AiGroupScheduleMetadataProvider | Schedules of **one** managed group — **requires exactly one `profileId` and `filters.aiGroupId` only**, ignores pagination/sorting |
+| `aiGroup_schedule` | AiGroupScheduleMetadataProvider | Schedules of **one** managed group — **requires exactly one `profileId` and `filters.aiGroupId` only**, ignores pagination, rejects non-empty `orderBy` |
 | `asin` | AsinMetadataProvider | ASIN product info (child ASIN + parent ASIN + product line, nested) |
 | `automationRule` | AutomationRuleMetadataProvider | Enabled rule-type codes/names for given campaign(s) — **requires `amazonCampaignId` in filters; does not return template configuration** |
 | `amcAudience` | AmcAudienceMetadataProvider | Targetable audiences bindable to a campaign — **requires `filters.campaignType`; one profileId; not paginated. One call returns ONE audience pool** - `filters.audienceSegmentType` takes a single value and defaults to `SPONSORED_ADS_AMC`, so query once per type to see both |
@@ -25,6 +25,7 @@
 | `suggestedBid` | SuggestedBidMetadataProvider | Suggested bid for a keyword or for auto targeting — **requires `filters.asin` plus one of the two modes; one profileId; not paginated** |
 | `sdCategory` | SdCategoryMetadataProvider | Marketplace category tree flattened into rows — **one profileId; requires keyword, parentCategoryId or level; not paginated; capped at 500** |
 | `categoryBrand` | CategoryBrandMetadataProvider | Brands available to refine one category — **one profileId; requires one categoryId; not paginated** |
+| `competitorProduct` | CompetitorMetadataProvider | Daily competitor report of **one own parent ASIN** — **one profileId; requires `filters.parentAsin` (from `entity=asin`) and `filters.reportType` (`1` = similar, same leaf category; `2` = related, different leaf category); no date range, no sorting, not paginated; at most the top 60 by `recommendationIndex`**. An empty or short result when `meta.hint` says the report is not generated does not mean there are no competitors. Row fields and how to read them: `sparkx-asin-deep-dive` → Step 0b |
 
 ### `currency` - a per-row field, plus an envelope fallback
 
@@ -100,8 +101,8 @@ Parse the string form before doing arithmetic, and never compare those as string
 (`"9.00" > "10.00"` is true as text).
 
 Internal ids are numbers (`campaignId`, `adGroupId`, `targetId`, `keywordId`, `portfolioId`,
-`aiGroupId`, `productAdId`); Amazon-side ids and `profileId` are strings - except on the
-`profile` entity itself, where `profileId` comes back as a number.
+`aiGroupId`, `productAdId`); Amazon-side ids and `profileId` are strings (a `campaign` row's
+`portfolioId` is the Amazon one, so also a string; `profileId` is a string on the `profile` entity too).
 
 Dates are inconsistent: campaign dates are strings and may be `YYYYMMDD` or `YYYY-MM-DD` or
 empty; portfolio dates are numbers (`YYYYMMDD`, `0` when unset). Build a date filter in the

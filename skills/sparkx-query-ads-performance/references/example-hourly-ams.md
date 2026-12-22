@@ -6,7 +6,7 @@ Hour-level data comes from Amazon Marketing Stream (AMS). Two entry points, both
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "timeGranularity": "hourly",
   "dateStart": "2026-08-17",
@@ -33,7 +33,7 @@ Notes:
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "keywordPlacement",
   "dateStart": "2026-08-17",
   "dateEnd": "2026-08-23",
@@ -45,15 +45,15 @@ Notes:
 }
 ```
 
-A returned row looks like this — note the keys are **not** the names you sent:
+A returned row looks like this — the keys are the same bare names you sent:
 
 ```json
 {
-  "keywordText_": "wireless earbuds",
-  "matchType_": "EXACT",
+  "keywordText": "wireless earbuds",
+  "matchType": "EXACT",
   "placement": "Top of Search on-Amazon",
-  "campaignId_": 12345,
-  "adGroupId_": 67890,
+  "campaignId": "12345",
+  "adGroupId": "67890",
   "hour": 20,
   "date": "20260823",
   "Spend": 18.4,
@@ -63,8 +63,8 @@ A returned row looks like this — note the keys are **not** the names you sent:
 
 Notes:
 - **Do not pass `timeGranularity`** here — this entity is hourly by nature, and it has no daily rollup either.
-- **Naming is asymmetric**: send the bare names (`keywordId`, `keywordText`, `matchType`, `placement`, `campaignId`, `adGroupId`), read `_`-suffixed keys back (`keywordText_`, `matchType_`, …, plus `placement`, `hour`, `date`, `profileId_`). Don't feed a response key back into a request — `keywordPlacement.keywordText_` happens to resolve, but `keywordPlacement.placement_` fails because that column has no underscore.
-- **Enum values are this entity's own.** `matchType_` is upper case (`EXACT`/`PHRASE`/`BROAD`), and `placement` is an **unprefixed** display string (`Top of Search on-Amazon` / `Detail Page on-Amazon` / `Other on-Amazon`). Three different value spaces share the name "placement": this one, `factEntity: "placement"` (same strings but `SP-`/`SB-` **prefixed**), and `get_entity_metadata(entity='placement')` (`topOfSearch` / `productPage` / …). A value from the wrong space is accepted and returns zero rows — see `field-reference.md` → Placement.
+- **Bare names both ways**: send the bare names (`keywordId`, `keywordText`, `matchType`, `placement`, `campaignId`, `adGroupId`); the rows carry the same bare keys, plus `hour`, `date`, `profileId` (response keys never carry a prefix or trailing `_`). Don't add a prefix or suffix in the request — `keywordPlacement.keywordText_` happens to resolve, but `keywordPlacement.placement_` fails because that column has no underscore.
+- **Enum values are this entity's own.** `matchType` is upper case (`EXACT`/`PHRASE`/`BROAD`), and `placement` is an **unprefixed** display string (`Top of Search on-Amazon` / `Detail Page on-Amazon` / `Other on-Amazon`). Three different value spaces share the name "placement": this one, `factEntity: "placement"` (same strings but `SP-`/`SB-` **prefixed**), and `get_entity_metadata(entity='placement')` (`topOfSearch` / `productPage` / …). A value from the wrong space is accepted and returns zero rows — see `field-reference.md` → Placement.
 - **SP only**, span ≤ 7 days. A `campaignType` filter is dropped here (SP-only source), so filtering for SB/SD returns an empty set that means "wrong entity", not "no data".
 - **Metric set is restricted**: base metrics, Same/Other-SKU variants, and `CTR`/`CVR`/`CPC`/`CPA`/`ACOS`/`ROAS`. Requesting an NTB / DPV / video / viewability / impression-share / ASIN-business metric **fails the call** — that column doesn't exist here.
 - **AI metrics are unavailable on this entity**: all four are accepted but meaningless, and they come back `null` (`0` from older servers; see `platform-notes/empty-and-inflated-results.md`). Never report them as real values and never use them as a denominator — switch to `factEntity: campaign` for AI attribution.

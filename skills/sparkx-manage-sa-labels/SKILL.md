@@ -14,7 +14,7 @@ description: >-
   sparkx-manage-keyword-list). Labels cannot be a grouping dimension in performance queries;
   reading a label's results goes through sparkx-query-entity-metadata first.
 metadata:
-  version: 1.0.1
+  version: 1.0.2
 ---
 
 # Manage Amazon SA Labels
@@ -46,6 +46,13 @@ a fixed message: `Label is unavailable in the requested scope. Use query_labels 
 to find a label you can access in the selected shops.` Do what it says - search within the shops
 the user actually selected - rather than retrying the same id. It is a scope answer, not proof
 the label was deleted.
+
+**On a write, the same 403 can also mean the label is visible but not fully in scope.** If a
+write returns `LABEL_NOT_VISIBLE` for a label you just read, resend it once with all of the
+user's authorized `profileIds` from `get_user_authorized_context`. If it is still refused, the
+label also belongs to a shop this token cannot reach, and it cannot be changed through MCP:
+tell the user to re-authorize with that shop or make the change in the platform. Do not keep
+retrying.
 
 **The `campaignLabel` / `keywordLabel` filter on `get_entity_metadata` uses the stricter rule.**
 It is a read, but it checks the label the way a write does: **every** shop the label belongs to

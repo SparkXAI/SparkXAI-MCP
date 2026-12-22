@@ -39,6 +39,11 @@ SKILL.md. `supplySource` also takes the **Amazon** `adGroupIds` (at most 200).
 (the default); `currency=usd` merges them into one USD row. Two rows for the same object are
 not duplicates - check `currencyCode` before de-duplicating.
 
+**A share you compute yourself takes both parts from the same entity and scope**: pull every page
+of that entity for the scope, then divide by their total. A page or a Top N subtotal is never the
+denominator, and totals from different entities need not match. A share metric the tool returns
+keeps its own denominator - see "Share denominators" in [`metrics.md`](metrics.md).
+
 ## Comparison periods, breakdown, filters
 
 - A comparison period is `prevDateStart` + `prevDateEnd`, **given as a pair**. Every requested
@@ -70,7 +75,8 @@ not duplicates - check `currencyCode` before de-duplicating.
 
   Both are row fields, not metric keys: never put them in `metrics`, `filters` or `orderBy`.
 - Metric conditions go in `filters`, for example a spend floor of 100 written as a `>=` condition;
-  several keys are ANDed. Dimension keys take a value or a list.
+  several keys are ANDed. Dimension keys take a value or a list. On `product`, a condition on a
+  share or ratio uses the same 0-1 decimal as the rows: 25% is `0.25`, not `25`.
 - On `product`, a row merges promoted and brand halo records unless `asinConversionTypes` holds a
   **single** value: omitted, or with both values, a row may combine the two and its
   `conversionType` is then unreliable. To tell them apart, read the metric columns - promoted

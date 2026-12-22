@@ -11,11 +11,10 @@ into the active counts.
 
 Two views, two different denominators — **never merge them into one "ASIN share" table**:
 
-- **Channel view**: **SP only is ASIN-specific.** The promoted-product dimension exists for
-  Sponsored Products alone (see `query-ads-performance`'s `ad-type-dependent-metrics.md`), so
-  filter `campaignType` to `sponsoredProducts` whenever a `productAd.*` field is selected. For SB
-  and SD there is no ASIN grain: report them as **"the campaigns / ad groups carrying this ASIN"**,
-  with their coverage, and never as this ASIN's own performance. Writing one SP/SB/SD table with a
+- **Channel view**: **SP and SD are ASIN-specific.** `factEntity: productAd` returns rows for
+  both (see `query-ads-performance`'s `ad-type-dependent-metrics.md`), so split or filter on
+  `p.campaignType_`. For SB there is no ASIN grain: report it as **"the campaigns / ad groups
+  carrying this ASIN"**, with their coverage, and never as this ASIN's own performance. Writing one SP/SB/SD table with a
   single "ASIN spend" column silently promotes group-grain numbers to ASIN-grain ones
 - **Targeting view**: entrances, from the `target` and `searchTerm` rows of the ad groups carrying
   this ASIN — group grain, so it covers group-mates too (see `evidence-scope.md`)

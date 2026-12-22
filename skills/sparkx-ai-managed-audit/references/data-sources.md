@@ -233,7 +233,7 @@ local-currency bid ceiling (see `bid_range` below).
 | `ai_personality` | 1-5 | `aiGroup.aiPersonality_` | `AI人格` |
 | `ai_on_days` | days | see exclusion B3's four tiers | `AI最近开启时长` |
 | `campaign_ai_first_on_date` | date | `campaign.campaignAiFirstOnDate_` | `AI首次开启时间` |
-| `ai_group_status_on_date` | date | `aiGroup.statusOnDate` | *(group level — join it on)* |
+| `ai_group_status_on_date` | date | `aiGroup.aiGroupStatusOnDate_` (`get_ads_perf` dimension) or `aiGroup.statusOnDate` (`get_entity_metadata`) | *(group level — join it on)* |
 | `delivery_status` | string | `campaign.campaignServingStatus_` | `投放状态` |
 | `action_space` | object | the 11+ `aiGroup.*Status_` switches **and the `<space>AiPersonality` value beside each one**, paired with `aiAutomation` mode | the 11 `N`/`AI`/`RULE` columns |
 

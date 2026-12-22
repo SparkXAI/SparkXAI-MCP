@@ -44,11 +44,11 @@ campaign), or leave `entities` unset. When `entities` contains `campaign` but no
 
 ### resourceIds
 
-Array, each item has `idEntity` (resource type) and `ids` (list of IDs):
+Array, each item has `idEntity` (resource type) and `ids` (list of IDs). For `campaign` / `adGroup` / `keyword` / `target` / `portfolio` the ids are Amazon IDs and must be **decimal strings** (numbers above 2^53 are rounded by some clients); `aiGroup` / `productLine` take local IDs, number or string:
 ```json
 [
-  {"idEntity": "campaign", "ids": [123456, 789012]},
-  {"idEntity": "adGroup", "ids": [111222]}
+  {"idEntity": "campaign", "ids": ["123456", "789012"]},
+  {"idEntity": "adGroup", "ids": ["111222"]}
 ]
 ```
 
@@ -408,7 +408,9 @@ Valid values:
 
 Placement type filter. Narrows placement operations to specific placement types.
 
-**Complete enum — these 7 values**: `detailPageAdjustment`, `homeAdjustment`, `otherAdjustment`, `productPageAdjustment`, `restOfSearchAdjustment`, `siteAmazonBusinessAdjustment`, `topSearchAdjustment`. Do not guess at additional values or try to infer more from `changeField`.
+**Complete enum — these 6 values**: `detailPageAdjustment`, `homeAdjustment`, `otherAdjustment`, `productPageAdjustment`, `restOfSearchAdjustment`, `topSearchAdjustment`. Do not guess at additional values or try to infer more from `changeField`.
+
+**Amazon Business adjustment is not a placement type.** `SiteAmazonBusinessAdjustment Increased` / `Decreased` are logged on the `campaign` entity, while `placementTypes` only filters placement operations - and with `entities` omitted it also narrows the query to `placement`, so `siteAmazonBusinessAdjustment` here returns an empty result, not "no changes". Query those changes with `entities: ["campaign"]` plus `operationType: {"operator": "IN", "values": ["SiteAmazonBusinessAdjustment Increased", "SiteAmazonBusinessAdjustment Decreased"]}`.
 
 ⚠️ **These are the change log's own names and they do not all line up with the write tool's.** The log has `topSearchAdjustment`, which matches neither SP's `topAdjustment` nor SB's `topOfSearchAdjustment`. Use this list when filtering the log, and the placement-field table in `sparkx-edit-ads`'s `references/write-campaign.md` when writing — do not map a name from one onto the other.
 
@@ -418,15 +420,15 @@ Placement type filter. Narrows placement operations to specific placement types.
 |---|---|---|
 | entity | string | Entity type: `campaign`/`adGroup`/`target`/`aiGroup`/`portfolio`/`placement`/`profile`/`productAd` |
 | entityName | string | Entity display name |
-| amazonEntityId | long | Amazon-side entity ID |
+| amazonEntityId | string | Amazon-side entity ID |
 | entityId | long | SparkX AI-side entity ID |
 | operationType | string | Fine-grained operation type (e.g. `DailyBudget Increased`) |
-| profileId | long | Profile ID |
+| profileId | string | Profile ID |
 | aiGroupName | string | AI managed group name (present on aiGroup-related logs) |
-| amazonCampaignId | long | Amazon campaign ID — **this is the id to report** when the user asks for one; it is not the internal `campaignId` the write tools take |
+| amazonCampaignId | string | Amazon campaign ID — **this is the id to report** when the user asks for one; it is not the internal `campaignId` the write tools take |
 | campaignName | string | Campaign name — **answer with this** unless an id was explicitly asked for (see `platform-notes/naming-in-answers.md` -> "Naming things in your answer") |
 | campaignType | string | Campaign type |
-| amazonAdGroupId | long | Amazon ad group ID (null if not applicable) |
+| amazonAdGroupId | string | Amazon ad group ID (null if not applicable) |
 | adGroupName | string | Ad group name (null if not applicable) |
 | changeField | string | Which field changed |
 | previousValue | string | Value before the change |

@@ -98,23 +98,23 @@ placement, with the correct value and a `writeField` naming the field to write.
 
 **`matchTypeText` cannot be added to `select` on this entity** — confirmed to fail with `business_error` (`invalid query parameters`). `matchType_` itself works fine in `select`/`filters`; only its `Text` companion is rejected here (unlike most enum fields elsewhere, where the `Text` companion is normally readable — see the Enum-to-Text convention in this skill's SKILL.md).
 
-### KeywordPlacement (asymmetric naming: bare in request, `_`-suffixed in response)
+### KeywordPlacement (bare names in the request and in the response)
 
 Only valid when `factEntity` is `keywordPlacement`. Sourced from Amazon Marketing Stream (AMS), **SP only, hourly by nature, max 7-day span**. Do not pass `timeGranularity` with this entity (neither `hourly` nor `daily`), and do not use these bare names under any other `factEntity`.
 
 | Write this in `select`/`filters`/`orderBy` | Read this key in the response | Description | Enum |
 |---|---|---|---|
-| `keywordId` | `keywordId_` | Keyword ID | — |
-| `keywordText` | `keywordText_` | Keyword text | — |
-| `matchType` | `matchType_` | Match type | `EXACT` / `PHRASE` / `BROAD` (upper case here, unlike `target`'s lower-case `exact`/`phrase`/`broad`) |
+| `keywordId` | `keywordId` | Keyword ID | — |
+| `keywordText` | `keywordText` | Keyword text | — |
+| `matchType` | `matchType` | Match type | `EXACT` / `PHRASE` / `BROAD` (upper case here, unlike `target`'s lower-case `exact`/`phrase`/`broad`) |
 | `placement` | `placement` | Placement | Raw stream value, matched **verbatim** — see the full value list & filter caveat below. ⚠️ **Three different value spaces share the name "placement"** — read the Placement section below before reusing a value that came from another entity or tool. |
-| `campaignId` | `campaignId_` | Campaign ID | — |
-| `adGroupId` | `adGroupId_` | Ad group ID | — |
+| `campaignId` | `campaignId` | Campaign ID | — |
+| `adGroupId` | `adGroupId` | Ad group ID | — |
 | — | `hour` | Hour of day, `0`-`23`, comes back automatically with hourly granularity | — |
 | — | `date` | Date | — |
-| — | `profileId_` | Store ID | — |
+| — | `profileId` | Store ID | — |
 
-Use the left column when building a call and the right column when parsing rows. Don't feed a response key back into a request: a `keywordPlacement.<field>` reference is passed through literally, so `keywordPlacement.keywordText_` happens to resolve while `keywordPlacement.placement_` fails (the column is `placement`, no underscore). The bare form avoids the trap.
+Response keys never carry a table prefix or a trailing `_` (the server strips both on every entity), so the request name and the response key are the same bare name here. Don't add a prefix or suffix in the request: a `keywordPlacement.<field>` reference is passed through literally, so `keywordPlacement.keywordText_` happens to resolve while `keywordPlacement.placement_` fails (the column is `placement`, no underscore). The bare form avoids the trap.
 
 **`placement` filter — use the raw stream value (exact match).** The backend does **no** code→label mapping for `keywordPlacement`: `placement` is matched verbatim against the raw AMS value, so a short code like `topSearch` (or an `SP-…`-prefixed form) silently returns **zero rows**, not an error. Filter with one of these exact strings:
 

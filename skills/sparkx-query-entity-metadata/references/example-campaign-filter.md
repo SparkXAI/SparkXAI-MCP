@@ -4,7 +4,7 @@ Enabled SP campaigns, sorted by daily budget descending.
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "entity": "campaign",
   "filters": {
     "campaignState": {"in": ["enabled"]},

@@ -11,7 +11,7 @@ description: >-
   save_sp_sb_ai_managed_group (edit mode). Not for creating a group (use sparkx-create-ai-group)
   or deleting one (use sparkx-delete-ai-group).
 metadata:
-  version: 1.3.0
+  version: 1.3.1
 ---
 
 # Edit AI Managed Group
@@ -38,8 +38,8 @@ If `get_ads_perf` is there but another tool this skill needs is not, the connect
 
 | Ad type | Tool | Reference |
 |---|---|---|
-| **SD** | `edit_sd_ai_managed_group` (takes an `ids` array - inherently batch, max 20). **Renaming is SD-only**, via `smartCreationName`, and is an exclusive mode: exactly one id, nothing else sent | [`references/edit-sd.md`](references/edit-sd.md) |
-| **SP / SB** | `save_sp_sb_ai_managed_group`: `aiGroupId > 0` for one group; `operation + ids` for batch | [`references/edit-sp-sb.md`](references/edit-sp-sb.md) |
+| **SD** | `edit_sd_ai_managed_group` (takes an `ids` array - inherently batch, max 20). **SD rename** goes via `smartCreationName`, an exclusive mode: exactly one id, nothing else sent | [`references/edit-sd.md`](references/edit-sd.md) |
+| **SP / SB** | `save_sp_sb_ai_managed_group`: `aiGroupId > 0` for one group; `operation + ids` for batch. **SP/SB rename**: send `aiGroupName` in single-group edit mode (trimmed, max 200 characters; blank is rejected; omit it to keep the name) | [`references/edit-sp-sb.md`](references/edit-sp-sb.md) |
 
 Outside batch mode, `aiGroupId = 0`/empty means create (that's sparkx-create-ai-group) and a
 positive id edits. In SP/SB batch mode, `operation` selects batch behavior, `ids` are
@@ -96,17 +96,15 @@ one, and whether it's a **target value** or an **increase**:
 > once the meaning is fixed.
 
 **"bid / adjust bid" / "调价 / 出价 / 竞价"** - candidate meanings (field differs by ad
-type/path, look it up after): 按表现调竞价 · 广告位调价 (SP/SB) · 竞价范围 (min/max) ·
-分时调价 (SP/SB, AI or Rule mode; MCP can switch a rule to AI but cannot write a Rule-mode
-configuration - it can **read and explain** the retained Rule setup through
-`get_entity_metadata`, so for Rule changes show the current setup when useful and point the
-user to the platform). Also **ACOS 优先模式 / strict ACOS / ACOS priority**
-(`bidPerformanceStrictAcosStatus`) is a sub-switch of 按表现调价 - **SP and SB; saving it
-checks no other setting** (not `targetType`, not `bidPerformanceStatus`, not personality),
-but it only takes effect with `bidPerformanceStatus=1` in AI mode, and the page also says it
-needs an AI personality of at least `3` on 按表现调价 (unverified for SP and SB) -
-group-level `aiPersonality` on legacy accounts,
-`bidPerformanceAiPersonality` where personality is per action space, see [`references/ai-personality.md`](references/ai-personality.md). It is a
+type/path, look it up after): 按表现调竞价 · 广告位调价 (SP only) · 竞价范围 (min/max) ·
+分时调价 (on SB this is Rule/RBA-only; MCP can **read and explain** the retained Rule
+configuration through `get_entity_metadata`, but cannot edit it - if that's the intent on
+an SB group, show the current setup when useful, point the user to the platform for changes,
+and do **not** build write params). Also **ACOS 优先模式 / strict ACOS / ACOS priority**
+(`bidPerformanceStrictAcosStatus`) is a sub-switch of 按表现调价 - **SP only, with strict
+preconditions** (`targetType=2` + `bidPerformanceStatus=1` + an AI personality of at
+least `3` on 按表现调价 - group-level `aiPersonality` on legacy accounts,
+`bidPerformanceAiPersonality` where personality is per action space, see [`references/ai-personality.md`](references/ai-personality.md)) and a
 real tradeoff; see [`references/coupling-rules.md`](references/coupling-rules.md). Ask which one.
 
 **"off / pause / stop" / "关掉 / 关闭 / 暂停 / 停"** - three very different things:
@@ -207,7 +205,9 @@ new value.
      from `get_keyword_list` (1-10 IDs, non-rule-based, linked to this profile), and the list itself
      is managed with the `manage-keyword-list` skill. A list **replaces** the current one; turning a
      switch to `1` requires its `MatchType` in the same request; `competitorStatus=1` requires
-     `brandedStatus=1`. Details in [`references/coupling-rules.md`](references/coupling-rules.md).
+     `brandedStatus=1`. **With `brandedStatus=1`, every campaign in the group (SP auto-targeting
+     excepted) needs a traffic type - send the missing ones in `request.campaignTrafficTypes`, or
+     the whole request is rejected.** Details in [`references/coupling-rules.md`](references/coupling-rules.md).
      Also inside `aiActionSettings`: `targetHarvestStatus`
      (`0`=off, `1`=on, `2`=on and also add harvested terms as exact negatives),
      `negativeTargetStatus` (`0`/`1`) and `targetPausedAddStatus` (`0`/`1`, **SP only**; non-zero on
@@ -260,7 +260,7 @@ it's not available for Sponsored Display.
 ```json
 {
   "request": {
-    "profileId": 2618208845223116,
+    "profileId": "2618208845223116",
     "aiGroupId": 29123,
     "schedules": [ { "...": "one object per schedule" } ]
   }
@@ -283,7 +283,7 @@ Each item:
 | `optimizeType` | int | `1`=drive growth, `2`=control cost, `3`=volume. **`timeType=1` only - required there, rejected on `timeType=2`** |
 | `acos` | number | Target ACOS, x100 scale. Same `timeType` rule as above |
 | `aiPersonality` | int | `1`-`5`. Same `timeType` rule as above |
-| `aiActionSettings` | object | Per-schedule action space. ⚠️ **Not the same shape as the group**: personality fields nest inside `bidOptimization` / `structOptimization` / `budgetOptimization` / `targetOptimization` here, weekly schedules reject them outright, and on a fixed-date schedule an omitted one falls back to that schedule's `aiPersonality` instead of keeping its old value. See [`references/ai-personality.md`](references/ai-personality.md) |
+| `aiActionSettings` | object | Per-schedule action space. ⚠️ **Not the same shape as the group**: personality fields nest inside `bidOptimization` / `structOptimization` / `budgetOptimization` / `targetOptimization` here, weekly schedules reject them outright, and on a fixed-date schedule an omitted one falls back to that schedule's `aiPersonality` instead of keeping its old value. See [`references/ai-personality.md`](references/ai-personality.md). Omitted bid/struct/budget fields and the 3 `targetOptimization` switches are filled in: from the group for a new schedule, kept from the schedule on an update (rule 5) |
 | `aiAutomation` | object | Per-schedule rules, **keyed by rule number** (`"2"`,`"4"`,`"5"`,`"13"`,`"17"`,`"19"`,`"20"`,`"181"`,`"182"`), each `{"status": 0}` - `0` is the only status you may send |
 
 ### The three rules that will bite you
@@ -309,7 +309,8 @@ Each item:
    SB group is rejected), its intensity fields, and the six exclusion keyword list fields
    (`targetHarvestBlackListStatus` / `targetHarvestBlackList` / `targetHarvestMatchType`,
    `negativeTargetBlackListStatus` / `negativeTargetBlackList` / `negativeTargetMatchType`).
-   **An omitted switch is sent as `0`**, so include the ones that should stay on. An omitted
+   **An omitted switch is inherited**: a new schedule takes the group's value, an updated one
+   keeps its own (on an SB group `targetPausedAddStatus` stays `0`). An omitted
    exclusion field is kept field by field: a new schedule copies the group's value, an updated
    schedule keeps its own. IDs you pass come from `get_keyword_list` for the same profile and
    are checked; with a `BlackListStatus` of `1` also pass its `MatchType`. To stop excluding, set
@@ -320,8 +321,13 @@ Each item:
    explicit non-zero status, Rule mode (`1`) included, is **rejected before anything is
    written** (a missing or `null` status is left alone, not rejected). Rule-mode config on a
    schedule can only be set in the platform UI.
+   If what the user wants needs Rule mode on a schedule (for example the hourly budget rule
+   `13` with its own time slots), say it cannot be done through MCP and point them to the
+   platform UI. Do not retry, and do not quietly turn it into an AI-mode schedule; offer that
+   only as an explicit alternative.
 3. **The whole request is refused if the baseline cannot be read (Fail Closed).** Inheriting
-   those exclusion fields means reading the group detail (new schedule) or the group's existing
+   omitted settings (switches, exclusion fields, bid/struct/budget fields) means reading the
+   group detail (new schedule) or the group's existing
    schedules (update); if either read fails, nothing is written. Retry, and check the group
    exists with `get_entity_metadata(entity='aiGroup')` before blaming the payload. An update
    whose item `id` is not among that group's live schedules is refused by the gateway for the
@@ -331,6 +337,19 @@ Each item:
    writing, read the existing schedules (`entity='aiGroup_schedule'`) and check your new
    window/weekdays against them, so you can tell the user *which* schedule conflicts instead
    of relaying an opaque error.
+5. **Send only what changes; omitted action-space fields are filled in.** On a create or
+   update, every `bidOptimization` / `structOptimization` / `budgetOptimization` field you
+   leave out - switches, `bidRangeType`, `numType` / `num`, and the bid, placement and B2B
+   ranges - comes from the group (new schedule) or is kept from the schedule itself (update);
+   the three `targetOptimization` switches work the same way. A field with no value in that
+   baseline gets the default (switches `0`, `bidRangeType` `2`, `numType` `1`, `num` `20`).
+   Put each field inside the node it belongs to: one of those 25 bid/struct/budget fields at
+   the root of `aiActionSettings` or in the wrong node is rejected with
+   `Parameter 'schedules[<i>].aiActionSettings.<field>' must be inside
+   aiActionSettings.<node>.<field>`. The top-level `budgetDynamicStatus` / `numType` / `num` /
+   `budgetRedistributeStatus` / `targetHarvestStatus` are deprecated aliases, used only when
+   the nested field is not sent. Intensity (`*AiPersonality`) is **not** inherited - rule 1
+   and [`references/ai-personality.md`](references/ai-personality.md) still apply.
 
 ### Validate these yourself - the backend does not
 
@@ -426,11 +445,14 @@ NOT "deleted". Passing it back would silently archive the schedule.
   `save_sp_sb_ai_managed_group`. It supplies `acos`, `optimizeType`,
   `budgetDynamicStatus`, `numType`, `num`, `campaignNameSign`, `targetHarvestStatus`,
   `budgetRedistributeStatus`, `aiPersonality` plus action-space/automation config.
+  **SD exception:** `edit_sd_ai_managed_group` rejects a template whose `budgetDynamicStatus`
+  is on, and never applies the template's `numType`/`num` (SD has no dynamic budget).
   **AI on/off is not taken from the template**: omit `status` (SD) / `aiStatus` (SP/SB) and
   the group keeps its current AI state.
-- **SD template edit needs the groups' AI already on.** Groups whose AI is off/cancelled are
-  skipped by the server when config fields are sent (counted as failed), even if you also
-  send `status=1`. Turn AI on in a separate edit first.
+- **SD settings edits - template or not - need the groups' AI already on.** Groups whose AI is
+  off/cancelled are skipped by the server when config fields are sent (counted as failed),
+  even if you also send `status=1`. Turn AI on in a separate edit first (see
+  `references/edit-sd.md`).
 - **SP/SB template edit rejects only campaign-bound rule 4 / 5.** If the template's rule 4 or 5
   uses `isSelf=2` (specific campaigns / ad groups) with `status=1`, the call is rejected before
   anything is written - this tool cannot carry those bindings. The error names the rules. The
@@ -461,7 +483,9 @@ NOT "deleted". Passing it back would silently archive the schedule.
   `templateId` - the batch operation runs and the template is ignored.
 - **Cross-type apply is supported and sanitized for you.** A template isn't bound to an ad
   type; applying an SP template to an SB group zeroes the template's SP-only fields
-  (`bidAmazonBusinessStatus`, `btb*`, `structPause*`) rather than failing. This holds when you also send `aiActionSettings`:
+  (`bidAmazonBusinessStatus`, `btb*`, `bidPerformanceStrictAcosStatus`, `bidAdPlace*`,
+  `tos`/`pdp`/`ros` bounds, `structPause*`) rather than failing (`bidDaypartStatus` is not one
+  of them - see [`references/action-space-matrix.md`](references/action-space-matrix.md)). This holds when you also send `aiActionSettings`:
   the template's values are merged in and sanitized, and only SP-only switches **you** turn
   on go through the SB compatibility check (an enabled one fails the whole call). Tell the
   user which parts of the template won't carry over (the response summary lists the switches
@@ -543,14 +567,15 @@ parameters) - **not** a bare array of ids. Read
   `profileId ... is not authorized for the current user`). Still read each group first
   and confirm they're all under this profile and in the token's scope, and keep every
   batch single-profile - don't send one you expect to be rejected.
-- **`ids` max is 20 - for every tool.** Both `edit_sd_ai_managed_group` and
-  `save_sp_sb_ai_managed_group` reject more than 20 ids per call (prod-confirmed). Over
-  20 -> split into batches of at most 20 ids, run them **serially**, and read back after
-  each.
+- **Send at most 20 ids per call - both tools.** `edit_sd_ai_managed_group` documents 20 as
+  its maximum. `save_sp_sb_ai_managed_group` does not enforce a count, but large batches can
+  run past the 30-second timeout and leave the outcome unknown, so keep it to 20 ids too. An
+  empty `ids` is rejected. Split larger sets, run the batches **serially**, and read back
+  after each.
 - **Group by tool, and split by ad type first.** SD -> `edit_sd_ai_managed_group` (flat,
   top-level); SP/SB -> `save_sp_sb_ai_managed_group` (`request`-wrapped) - different
   shapes, see batch.md. **SP + SB can share one SP/SB batch**, but only for operations
-  **both** support; **SP-only operations** (`structOptimization`) must
+  **both** support; **SP-only operations** (`bidOptimization`, `structOptimization`) must
   exclude SB ids. **SD is always its own call** - never mixed with SP/SB. The backend
   rejects a wrong-tool/wrong-type call (e.g. `campaignType must be sponsoredProducts or
   sponsoredBrands`), but split by each group's `campaignType` from metadata **before**

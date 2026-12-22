@@ -13,7 +13,7 @@ description: >-
   those uses sparkx-create-ai-group / sparkx-edit-ai-group / sparkx-delete-ai-group. Not for
   reading data (use sparkx-query-ads-performance / sparkx-query-entity-metadata).
 metadata:
-  version: 1.3.2
+  version: 1.3.3
 ---
 
 # Edit Ads
@@ -135,6 +135,10 @@ same way.
 - **Echo the value metadata gave you. Never infer it, never omit it, never normalise its
   case.** A wrong value surfaces as the confusing `unable to resolve owning campaign`;
   omitting it silently drops a safety filter.
+- `campaignType` is always the full value `sponsoredProducts` / `sponsoredBrands` /
+  `sponsoredDisplay`. `SP` / `SB` / `SD` are rejected with a field error that names the
+  item and lists those values (for example `Parameter 'request.data[0].campaignType' must
+  be one of [sponsoredBrands, sponsoredDisplay, sponsoredProducts] ...`).
 - This is about the *value*, not the JSON type: internal ids go into write payloads as
   **numbers** even where a read table shows them as strings, and only `profileId` and
   text/enum values are strings. Converting `"991201"` to `991201` is required, not
@@ -145,9 +149,10 @@ same way.
 **2. Send enums byte-exact.** Every enum is matched case-sensitively with no trimming and
 no aliases. `"ENABLED"`, `"Exact"`, `" archived"` all fail. Only `profileId` is trimmed.
 
-**3. Nested `profileId` is a string; top-level `profileIds` is an array of numbers.**
-`request.profileIds: [4404871489220462]` but `data[].profileId: "4404871489220462"`.
-Quote every nested one - unquoted large ints risk precision loss. Send every **other** id
+**3. Every `profileId` is a string, top-level and nested.**
+`request.profileIds: ["4404871489220462"]` and `data[].profileId: "4404871489220462"`.
+Some clients round numeric IDs above 2^53. If `Unauthorized profileIds` says an ID may have been rounded,
+copy it from `get_user_authorized_context` and resend it as a string. Send every **other** id
 (`campaignId`, `adGroupId`, `id`) as a number. (Page routes do parse numeric strings too,
 but do not rely on it.)
 
@@ -224,6 +229,8 @@ before building the request.
    built, then call again with request.confirmToken added and everything else unchanged.
    By default, show the preview and get a real yes before that second call. If the user
    has waived confirmation, announce and proceed - but never skip the verify.
+   The token lives 5 minutes. If the user's yes comes later than that, re-read the
+   entities and run Phase 1 again - do not send the old token.
 7. Read the result as three-state (see write-platform-notes.md), then
 8. get_entity_metadata again and confirm the fields actually moved.
 ```
@@ -389,7 +396,7 @@ Routes marked **-** in the route matrix submit immediately. These include:
 `negativeKeyword + create` - `negativeKeyword + copy` - `negativeTarget + create` -
 `negativeTarget + copy` - `productAd + create` - `productAd + updateStatus` -
 `campaign + addPortfolio` - `campaign + removePortfolio` - `portfolio + updateDates` -
-`adGroup + updateStatus` - `adGroup + updateName`.
+`portfolio + updateName` - `adGroup + updateStatus` - `adGroup + updateName`.
 
 **Do not add the `updateStatus` routes of `keyword` / `negativeKeyword` / `target` /
 `negativeTarget` to that list.** Those write immediately **only for `enabled` / `paused`**;
@@ -511,8 +518,9 @@ Amazon Ads knowledge, because the platform's behaviour here is what matters:
   outright** - a `campaignId` added "for context" to `keyword + create`, or a `state`
   alongside `budget`, fails the whole batch.
 - Write rate limit is **20 calls/min** per tenant+tool and per user+tool. A serial
-  write/read-back loop over many entities will hit it; pace it and honour
-  `retryAfterSeconds`.
+  write/read-back loop over many entities will hit it. Batch same-value changes, run one
+  writer per tenant, and honour `retryAfterSeconds` (the returned wait wins) - see
+  [`references/write-platform-notes.md`](references/write-platform-notes.md).
 
 ## After the write
 
@@ -541,6 +549,6 @@ read the entities back first and tell the user what you found.
 | [`references/write-campaign.md`](references/write-campaign.md) | Budget, state, bidding strategy |
 | [`references/write-keyword.md`](references/write-keyword.md) | Keywords and negative keywords |
 | [`references/write-target.md`](references/write-target.md) | Targets and negative targets |
-| [`references/write-portfolio.md`](references/write-portfolio.md) | Campaign membership, portfolio budget caps and dates |
+| [`references/write-portfolio.md`](references/write-portfolio.md) | Campaign membership, portfolio budget caps, names and dates |
 | [`references/write-ad-group.md`](references/write-ad-group.md) | Ad group state, name and default bid |
 | [`references/write-product-ad.md`](references/write-product-ad.md) | Promoted products |

@@ -33,7 +33,7 @@ If you need a single combined figure across all campaigns, omit `select` entirel
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-07-01",
   "dateEnd": "2026-07-20",

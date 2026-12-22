@@ -29,7 +29,7 @@ rejected outright.
 |---|---|
 | `aiPersonality` | `1`=保守, `2`=较保守, `3`=中庸, `4`=较激进, `5`=激进（这是读接口与页面实际显示的文案，`2` 的 `aiPersonalityText` 是「较保守 / Moderately Conservative」而非「保守」；部分写侧工具描述仍写成「very conservative ... very aggressive」，那是错的）. **>=3 required when `targetType=3` (volume/冲量)** - front-end rule, not backend-enforced. ⚠️ **Group-level only, and rejected outright on accounts that set personality per action space** - check [`ai-personality.md`](ai-personality.md) before sending it |
 | `campaignNameSign` | `0`=off, `1`=on |
-| `budgetNumType` | `1`=percentage, `2`=fixed value |
+| `numType` | `1`=percentage, `2`=fixed value (dynamic budget, SP/SB only) |
 | `bidRangeType` | `2`=fixed value (each end `> 0`). `1`=**bid coefficient** (`1.15` = 1.15× the base bid), **not a percentage** — never convert `+15%` into `15`. Each end must be `0.01`-`100` (rejected otherwise). Same range also governs bid dayparting; see [`coupling-rules.md`](coupling-rules.md) |
 | `*MatchType` (branded/competitor/harvest/negative) | `1`=exact(等于/精确), `2`=phrase(包含/词组) |
 | `*ListType` (harvest/negative) | `1`=include/whitelist, `2`=exclude/blacklist |
@@ -75,7 +75,7 @@ Bid: `bidDaypartStatus`, `bidPerformanceStatus`, `bidPerformanceStrictAcosStatus
 Struct (**SP only**): `structPauseProductStatus`, `structPauseCampaignStatus`.
 
 Budget: **`budgetDaypartStatus`**, **`budgetDynamicStatus`**,
-**`budgetRedistributeStatus`**, `budgetNum`, `budgetNumType`.
+**`budgetRedistributeStatus`**, `num`, `numType`.
 
 Target (**the three action switches and the word-list references are writable; only
 `*ListType` is not**):
@@ -102,6 +102,12 @@ Target (**the three action switches and the word-list references are writable; o
 `competitorStatus` / `competitorList` / `competitorMatchType`, same `keywordListId` rules as above.
 **`competitorStatus=1` requires `brandedStatus=1`.** Earlier guidance calling this module
 unsupported and read-only is out of date.
+
+**`campaignTrafficTypes` goes with `brandedStatus=1`** and sits at the top level of `request`, not
+in `aiActionSettings`: `[{"campaignId": <internal id>, "trafficType": "branded" | "unbranded" |
+"competitor"}]`, at most 1000 entries. Every campaign in the group except SP auto-targeting ones
+needs a type or the request is rejected - see "Branded mode needs a traffic type on every
+campaign" in [`coupling-rules.md`](coupling-rules.md).
 
 ### `aiAutomation` (flattened mode fields) - EXACT names
 

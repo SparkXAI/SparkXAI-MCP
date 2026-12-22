@@ -6,7 +6,7 @@ Use `factEntity: "asin"` to get ASIN-level business metrics (TotalSalesAmount, T
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "asin",
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",

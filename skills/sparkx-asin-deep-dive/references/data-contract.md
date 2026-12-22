@@ -15,7 +15,7 @@ The same entity has two IDs, and each tool takes a different one:
 | Where | Which ID |
 |---|---|
 | `get_entity_metadata` filters and returns | **Internal** ID (short, e.g. `142596476`) |
-| `get_ads_perf` filters and returns | **Amazon** ID (long, e.g. `517547567010529`) |
+| `get_ads_perf` filters and returns | **Amazon** ID (long, sent and returned as a string, e.g. `"517547567010529"`) |
 | `get_entity_metadata`'s `amazonCampaignId` / `amazonAdGroupId` | Amazon ID — this is the bridge |
 
 - To cross from metadata to performance: pull `entity='adGroup'` filtered on the internal
@@ -43,8 +43,8 @@ The same entity has two IDs, and each tool takes a different one:
 | Entity | What to know |
 |---|---|
 | `asin` | Business grain: `TotalSalesAmount`, `OrderCount`, `Sessions`. This is the baseline for cross-checking sales, and the denominator TACOS must use |
-| `productAd` | ASIN-specific, **SP only** — the promoted-product dimension does not exist for SB or SD |
-| `searchTerm` | `queryType` accepts `keyword` **or** `product`; `auto` is rejected outright. **Omit `queryType` to get the full set** — that is currently the only way to retrieve Auto-targeting search terms, and filtering to `keyword` drops them. Isolate them afterwards with `matchType_`. A `matchType='ASIN'` row means the term was matched by product targeting — `query` is still a customer search term, not an ASIN |
+| `productAd` | ASIN-specific, **SP and SD** — SB has no rows here. Filter `p.campaignType_` to `sponsoredProducts` for SP alone |
+| `searchTerm` | `queryType` accepts `keyword` **or** `product`; `auto` is rejected outright. **Omit `queryType` to get the full SP/SB set** (SD matched targets need an explicit `sponsoredDisplay` filter on `campaign.campaignType_`) — that is currently the only way to retrieve Auto-targeting search terms, and filtering to `keyword` drops them. Isolate them afterwards with `matchType_`. A `matchType='ASIN'` row means the term was matched by product targeting — `query` is still a customer search term, not an ASIN |
 | `target` | The only source of product-targeting data. Manual product targeting is `matchType` in `asinSameAs` / `asinExpanded`; `closeMatch` / `looseMatch` / `substitutes` / `complements` are **automatic** entrances and must not be added into a "competitor targeting" total |
 | `campaign` | `timeGranularity='hourly'` caps at a **7-day** window and needs `date` and `hour` in `select`. Hourly carries no reliable AI/manual split — take that from daily |
 | `placement` | Daily, **90-day span like any other entity**, and **not SP-only** — the enum carries SB values (`SB-Top of Search on-Amazon` and the rest) alongside the SP ones |

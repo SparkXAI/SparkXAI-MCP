@@ -64,6 +64,10 @@ nodes, all taking `keywordListId`:
   phrase), otherwise the call fails with
   `aiActionSettings.<x>MatchType is required when <x>Status=1`.
 - **`competitorStatus=1` requires `brandedStatus=1`.**
+- **`brandedStatus=1` also requires a traffic type on every campaign in the group** (SP
+  auto-targeting campaigns excepted), sent as `request.campaignTrafficTypes`; a campaign without
+  one rejects the whole request. Rules: `sparkx-edit-ai-group` `references/coupling-rules.md`,
+  "Branded mode needs a traffic type on every campaign".
 - `[]` empties a list and needs the matching switch turned off in the same request.
 - The list must be non-rule-based and bound to that `profileId`.
 - The UI labels these match types **equals / contains**, while targeting and harvest screens

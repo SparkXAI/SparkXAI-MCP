@@ -34,7 +34,7 @@ if the user needs to know what's active.
 
 | Field | Type | Notes |
 |---|---|---|
-| `profileId` | long | Shop ID |
+| `profileId` | string | Shop ID, a decimal string |
 | `aiGroupName` | string | Unique per profile |
 | `acos` | number | Target ACOS on the **x100 scale** - the user's `25%` is sent as **`25`** (not `0.25`). Must be `> 0` |
 | `targetType` | int | `1`=drive growth, `2`=maintain stability, `3`=volume, `4`=drive growth with **budget utilization priority** (an aggressive variant of `1`; gated, SP + drive-growth only, and this tool checks none of that - see [`managed-group-enum-i18n.md`](managed-group-enum-i18n.md)) |
@@ -46,6 +46,7 @@ if the user needs to know what's active.
 |---|---|---|
 | `aiStatus` | int | `0`=off, `1`=on. **Omit it** - the server fills in `1` and the group starts optimizing. Send `0` only when the user asked for it not to start. A template never sets it |
 | `campaignIds` | int[] | Campaigns to include (auto-increment IDs). Omit to create an empty group |
+| `campaignTrafficTypes` | object[] | `[{campaignId, trafficType}]`, `trafficType` = `branded` / `unbranded` / `competitor`. With `brandedStatus=1`, every campaign in `campaignIds` except SP auto-targeting ones needs one - see "Branded mode needs a traffic type on every campaign" in [`coupling-rules.md`](coupling-rules.md) |
 | `campaignNameSign` | int | Campaign-name label: `0`=off, `1`=on |
 | `aiPersonality` | int | `1`-`5`; **must be >=3 when `targetType=3` (volume/冲量)** (front-end rule - MCP won't enforce it). ⚠️ **Rejected on accounts that set personality per action space** - send the `*AiPersonality` fields inside `aiActionSettings` instead; see [`ai-personality.md`](ai-personality.md) |
 | `preAddCampaignNums` | int | Pre-add campaign count |
@@ -62,8 +63,8 @@ Enabling an action-space switch usually requires sending its companion fields (d
 budget -> numType+num; ranges -> min/max with min <= max, except `bidRange` which needs
 min strictly < max and is bounded by `bidRangeType`). The three target switches
 (`targetHarvestStatus`, `negativeTargetStatus`, `targetPausedAddStatus`) are plain on/off
-switches (SP only for the last); word-list settings are not
-supported and must not be sent. The supported coupling rules are in the shared
+switches (SP only for the last). Word-list settings are writable as `keywordListId`
+references (rules in SKILL.md). The supported coupling rules are in the shared
 [`coupling-rules.md`](coupling-rules.md) - read it before enabling any `aiActionSettings`
 switch.
 
@@ -71,18 +72,25 @@ switch.
 
 Some capabilities exist only for SP. On an SB group these are now **rejected outright**, not
 silently ignored - the call fails with `X is not supported for sponsoredBrands; remove it or
-set to 0` (or `set to null` for numeric range fields), and **every** offending field is
-listed at once. Nothing is applied.
+set to 0` (or `set to null` for numeric range fields). Nothing is applied. The error names
+only the **first** offending field, so remove all of them before retrying.
 
 SP-only `aiActionSettings` fields (complete list as enforced):
 
 | Group | Fields |
 |---|---|
 | B2B bidding | `bidAmazonBusinessStatus`, `btbRangeStatus`, `btbMin`, `btbMax` |
+| Strict ACOS | `bidPerformanceStrictAcosStatus` |
+| Placement bidding | `bidAdPlaceStatus`, `bidAdPlaceRangeStatus`, `tosMin`, `tosMax`, `pdpMin`, `pdpMax`, `rosMin`, `rosMax` |
 | Struct optimization | `structPauseProductStatus`, `structPauseCampaignStatus` |
+| Target pause / supplement | `targetPausedAddStatus` |
 
 Sending `0` (or `null` for the numeric ones) is accepted - only an *enabled* value trips the
 check. Best practice is to omit them entirely on SB.
+
+`bidDaypartStatus` is not in this list: on SB it is not rejected, the server just does not save
+it (the call succeeds, the switch does not change). SB bid dayparting is Rule-only - see
+[`action-space-matrix.md`](action-space-matrix.md).
 
 **Templates are not rejected on create**: creating an SB group from a template that has
 any of these SP-only switches on succeeds - the server turns them off, and the response
@@ -95,8 +103,8 @@ When the user is on SB and asks for one of these, tell them it isn't available f
 Sponsored Brands rather than sending it and letting the whole call fail. The full "which capability is
 supported (AI / Rule / none) per SP / SB / SD" matrix is in
 [`action-space-matrix.md`](action-space-matrix.md) - check it before enabling any
-action-space switch (notably: `budgetRedistribute` / `bidAmazonBusiness` are `noRule` -
-never attach Rule configs).
+action-space switch (notably: **SB's BidDaypart has no AI mode**, and
+`budgetRedistribute` / `bidAmazonBusiness` are `noRule` - never attach Rule configs).
 
 ## Example - create a basic SP group
 
@@ -106,7 +114,7 @@ immediately. Say that in the preview before calling this.
 ```json
 {
   "request": {
-    "profileId": 3721212165742,
+    "profileId": "3721212165742",
     "aiGroupName": "SP-Core-Keywords-US",
     "campaignType": "sponsoredProducts",
     "acos": 25,
@@ -121,7 +129,7 @@ immediately. Say that in the preview before calling this.
 ```json
 {
   "request": {
-    "profileId": 3721212165742,
+    "profileId": "3721212165742",
     "aiGroupName": "SP-Core-Keywords-US",
     "campaignType": "sponsoredProducts",
     "acos": 25,
@@ -136,7 +144,7 @@ immediately. Say that in the preview before calling this.
 `amazonCampaignId` (the long Amazon string).
 
 Success returns `data.result.aiGroupId`. Then verify with the full-signature read
-`get_entity_metadata(profileIds=[3721212165742], entity='aiGroup',
+`get_entity_metadata(profileIds=["3721212165742"], entity='aiGroup',
 filters={"aiGroupName": {"like": "%SP-Core-Keywords-US%"}}, userContext='verify created group')`
 and exact-match the name in the results (the filter is a substring `like`).
 

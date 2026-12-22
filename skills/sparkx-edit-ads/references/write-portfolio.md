@@ -1,6 +1,6 @@
-# Portfolio membership, budget and dates
+# Portfolio membership, budget, name and dates
 
-Four routes use `request.data`, require top-level `request.profileIds`, and allow 1-200
+Five routes use `request.data`, require top-level `request.profileIds`, and allow 1-200
 items. Read every target with `get_entity_metadata` first and keep internal and Amazon ids
 separate.
 
@@ -60,8 +60,14 @@ multi-item omission may not update that portfolio. Phase 2 returns
 
 ## Portfolio name
 
-`portfolio + updateName` executes directly. Send `name` and omit `endDate` - a null `endDate`
-is rejected with a message telling you to omit it for a name edit.
+`portfolio + updateName` executes directly. Each item is exactly the portfolio's internal `id`,
+`profileId` and the new `name` - nothing else. `portfolioBudget`, `startDate`, `endDate`,
+`state`, `amazonPortfolioId`, `defaultBid` or `campaignType` on an item rejects the batch; a
+null `endDate` is rejected with a message telling you to omit it for a name edit.
+
+```json
+{"profileIds": ["123"], "data": [{"id": 456, "profileId": "123", "name": "Brand A - Core"}]}
+```
 
 - Non-blank, verbatim: **spaces are preserved**, so do not trim or normalise what the user gave.
 - Valid Unicode with **no CR or LF**.

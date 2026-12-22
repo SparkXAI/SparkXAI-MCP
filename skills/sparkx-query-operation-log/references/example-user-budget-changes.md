@@ -2,7 +2,7 @@
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",
   "campaignTypes": ["sponsoredProducts"],

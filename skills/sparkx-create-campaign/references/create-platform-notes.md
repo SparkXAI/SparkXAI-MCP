@@ -119,12 +119,34 @@ A confirmation flow costs **two** calls, and a write/read-back loop adds a read 
 serial pass over many entities will hit the ceiling - batch instead of looping, and honour
 `retryAfterSeconds` on `rate_limited`.
 
+- **`rate_limited` means the call did not run**: nothing was created. Wait the
+  `retryAfterSeconds` it returns - the deployed limit can differ from the number above, and the
+  returned wait wins - then send the same call once. Do not retry immediately or in a loop.
+- **Same value on many objects -> one batch call**, up to the tool's batch limit, not one call
+  per object. Loop one object at a time only when the values differ per object, and pace that
+  loop.
+- **One writer per tenant at a time.** The tenant budget is shared by every user and agent in
+  the tenant, so parallel writers throttle each other - run them one after another.
+- **If a long run keeps hitting `rate_limited`,** tell the user it is being throttled and how
+  far it got. Do not stop half way without saying which items are done.
+
 ## Non-idempotent
 
 Every call creates new objects. A repeat creates duplicates, and campaign names must be
 unique per profile, so a blind retry typically produces "Duplicate name" rather than silent
 duplication — but do not rely on that as a safety net. **On a timeout or an ambiguous result,
 read back with `get_entity_metadata(entity='campaign')` before resending.**
+
+**Resuming an interrupted bulk run** (after `rate_limited`, a timeout, or a session that stopped
+half way): first list what already exists - `get_entity_metadata(entity='campaign')` for the
+profile, or `entity='adGroup'` filtered by `campaignId` - compare names exactly, and send only
+the missing ones. Resending the whole list fails on the first `Duplicate name` / `ad group name
+already exists in campaign`, and on the non-atomic ad-group tools it leaves you unsure which
+items the resend added.
+
+**`get data error` on a create** means a downstream write conflict and the whole call was rolled
+back: nothing in that call (or that ad group) was created. Resend it once unchanged; if it fails
+again, lower concurrency (one create at a time) and report the `requestId`.
 
 ## Verify — the envelope is not proof
 

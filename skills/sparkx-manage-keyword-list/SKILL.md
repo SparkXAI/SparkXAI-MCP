@@ -15,7 +15,7 @@ description: >-
   live campaign (use sparkx-edit-ads), or for tagging existing objects
   (use sparkx-manage-sa-labels).
 metadata:
-  version: 1.0.2
+  version: 1.0.3
 ---
 
 # Manage Keyword Lists
@@ -87,9 +87,11 @@ Required: `name` and 1-50 shops. Everything else is optional.
   case-insensitively. **Any single keyword over 80 characters rejects the whole call** - check
   lengths before sending a pasted batch. The literal keywords `null` and `-1` are dropped and
   reported in `warnings`.
-- **Products** (optional, at most 50 distinct `{profileId, product}`): the product dimension is
-  `asin` (default), `parentAsin` or `sku`, fixed at creation and **not changeable afterwards**.
-  Pick it deliberately.
+- **Products** (optional, at most 50 distinct `{profileId, product}`): the product dimension
+  (`productType`) is `asin` (default), `parentAsin`, `sku` or `label`, fixed at creation and
+  **not changeable afterwards**. Pick it deliberately. For `label`, each `product` is a label id
+  as a decimal string (from `query_labels`), `profileId` may be omitted, and every label must be
+  visible in the selected shops or the call is rejected.
 
 Creation **executes immediately - there is no confirmation step**, so show the user the name,
 shops and keyword count before you call it, not after.
@@ -124,6 +126,8 @@ What each one does to things already in the list:
   not get linked**.
 - **products / remove**: missing ones are `notFound`; ones still linked afterwards are
   `notRemoved` - also report these, the removal did not take.
+- **products on a `label` list**: rejected - `target=products` only edits `asin`, `parentAsin`
+  and `sku` lists. Say so; the labels linked at creation cannot be changed with this tool.
 - **visibility**: lists already at the target value come back `changed=false`. **A list used by
   an AI group cannot be set to `PRIVATE`**, and only the creator or an admin can change
   visibility at all.

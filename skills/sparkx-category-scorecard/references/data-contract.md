@@ -72,7 +72,7 @@ Do not describe its totals, rates or leading ASINs as covering the full requeste
 
 ## Peer matching
 
-Use `get_peer_benchmark` with one numeric `profileId`, explicit verified
+Use `get_peer_benchmark` with one `profileId` (decimal string), explicit verified
 `categoryIds` (strings), and `timeUnit: "WEEK"`. When the user specifies a period,
 look for complete Sunday-Saturday benchmark weeks inside that period. With no
 specified period, use the last four complete weeks. If there is no comparable
@@ -165,7 +165,7 @@ Use a few named candidates only, not an account-wide metadata pull. For example:
 
 ```json
 {
-  "profileIds": [123],
+  "profileIds": ["123"],
   "entity": "campaign",
   "filters": {"amazonCampaignId": {"in": ["298539385213868"]}},
   "select": ["amazonCampaignId", "campaignName", "campaignState", "dailyBudget", "budgetType", "budgetUsage"],

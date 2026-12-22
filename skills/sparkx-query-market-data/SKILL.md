@@ -15,7 +15,7 @@ description: >-
   For targeted SQP diagnosis use sparkx-sqp-insight;
   for performance and peer ranges in a specified category use sparkx-category-scorecard.
 metadata:
-  version: 1.1.0
+  version: 1.1.1
 ---
 
 # Query Market and Peer Data
@@ -32,7 +32,7 @@ takes `WEEK` (default) or `MONTH`.
 | `get_peer_benchmark` | Are our numbers good or bad compared with similar brands | [`references/peer-benchmark.md`](references/peer-benchmark.md) |
 
 Call `get_user_authorized_context` first. All three tools take **exactly one** authorized profile. Its response also lists `capabilities` - the tools **this connection can actually see**; a tool missing from that list is unavailable here, so say so instead of calling it and relaying the error. Its `intentRoutes` entries are templates with `<...>` placeholders, not calls to submit as they are - unlike `meta.actions`.
-For Benchmark, pass `profileId` as a positive JSON integer. An array is accepted when every entry
+For Benchmark, pass `profileId` as a decimal string (`"4404871489220462"`; a JSON number is rejected). An array of strings is accepted when every entry
 is that same authorized ID. Start at `page: 1` with `pageSize` from 1 to 10,000 (default 1,000).
 While `meta.hasNextPage` is true, increment only `page` to read the remaining rows.
 

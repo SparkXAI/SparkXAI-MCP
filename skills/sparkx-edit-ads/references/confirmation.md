@@ -113,7 +113,12 @@ front reject before the token is touched at all.
 | Different user | |
 | Expired / not found | the token is gone either way |
 | Nested item's `profileId` rejected on **any other** route | that check runs inside the strategy, after the token is spent |
+| An item field error on `campaign` + `updateBudget` / `updateStatus` (`Batch rejected: N of M items are invalid`, for example an item with neither `id` nor `campaignId`, or a budget field error) | these routes check items only after the token is spent: fix the field, then run Phase 1 again |
 | Wrote successfully | |
+
+**Never resend a Phase 2 that succeeded.** The token is gone, so the resend fails with
+`not found`, and building a fresh preview to "retry" would apply the change a second time.
+Read the entities back instead.
 
 But "unspent" is only half the test. **Re-sending the same token also requires an identical
 `request`**, because the fingerprint covers it. So:

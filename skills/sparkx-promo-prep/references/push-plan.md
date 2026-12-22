@@ -489,10 +489,11 @@ user. It ends with the schedule - nothing to restore.
 
 Where it lives: in the schedule's own `aiActionSettings.budgetOptimization`, and a schedule's
 values are its own (a read in 2026-11: a Prime Day schedule at `num` 30 on a group at 10). **The
-read and the write use different names**: reads return `budgetDynamicStatus` (1 = on),
-`numType` (1 = percentage, 2 = fixed amount) and `num`; the SP/SB write takes
-`budgetDynamicStatus` + `budgetNumType` + `budgetNum` (`sparkx-edit-ai-group`
-`coupling-rules.md`) - build the write from that skill's contract, never by echoing the read.
+read and the write use the same names**: reads return `budgetDynamicStatus` (1 = on),
+`numType` (1 = percentage, 2 = fixed amount) and `num`, and the SP/SB write takes the same
+`budgetDynamicStatus` + `numType` + `num` (`sparkx-edit-ai-group`
+`coupling-rules.md`) - still build the write from that skill's contract, never by echoing the
+whole read.
 The top-level `budgetDynamicStatus` / `numType` / `num` on the write request are legacy copies;
 the values inside `aiActionSettings` win. If the group's budget-by-performance rule (rule 17) is
 in Rule mode, the read leaves out `numType` / `num` (`sparkx-query-entity-metadata`

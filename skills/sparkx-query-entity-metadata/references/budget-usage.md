@@ -168,7 +168,7 @@ absent and nothing is looked up - do not pass them for ordinary campaign lookups
 ```json
 {
   "entity": "campaign",
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "userContext": "Which campaigns ran out of budget most often in the last 7 days",
   "filters": {"campaignState": {"in": ["enabled", "paused"]}},
   "budgetUsageDateStart": "2026-10-17",

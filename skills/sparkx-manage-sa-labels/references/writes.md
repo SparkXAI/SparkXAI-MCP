@@ -37,7 +37,10 @@ rather than discovering it from the refusal.
 **single line** - a name containing a newline is rejected with `Label names must be a single
 line`. Paste from a spreadsheet is the usual way this happens.
 
-`profileIds` must cover every affected label. For a shop change, pass both the current and the
+`profileIds` must cover every affected label. Every write (`save_labels`, `delete_labels`,
+`manage_label_resources`) needs **every** shop the label belongs to inside both `profileIds`
+and this token's authorized shops. `query_labels` `detail` lists only the shops you asked
+about, so it cannot show you the full list. For a shop change, pass both the current and the
 proposed shops in `profileIds`, and the **complete** replacement list in `targetProfileIds`;
 shop changes apply to roots. Permission and ownership changes need administrator rights on the
 root and reach its children. Moving a child can change what it is attached to.
@@ -48,7 +51,7 @@ rules were not saved, or their status is unknown, read the label and finish with
 An `AUTO` or `RULE` submission can succeed before the background association work has run.
 
 ```json
-{"action":"update","profileIds":[900001],"changes":[{"labelId":"501","name":"Launch","permissionType":"PUBLIC_READ"}]}
+{"action":"update","profileIds":["900001"],"changes":[{"labelId":"501","name":"Launch","permissionType":"PUBLIC_READ"}]}
 ```
 
 ### Automatic extraction (`autoAssociation`)
@@ -173,7 +176,7 @@ Association shapes for `add` / `update`:
 
 | `resourceType` | `resourceKey` (max 200 chars) | Also required |
 |---|---|---|
-| `CAMPAIGN` | internal campaign id as a string | `campaignProfileId`, `dataSource` = `sponsoredProducts` / `sponsoredBrands` / `sponsoredDisplay` |
+| `CAMPAIGN` | internal campaign id as a string | `campaignProfileId` = the campaign's shop id as a **decimal string** (`"900001"`; a JSON number or a leading zero is rejected), `dataSource` = `sponsoredProducts` / `sponsoredBrands` / `sponsoredDisplay` |
 | `KEYWORD` | the exact keyword text | `dataSource` = `keyword` |
 | `PRODUCT` | the ASIN | `countryCode` as **two uppercase letters** (`[A-Z]{2}`), `dataSource` = `asin` |
 
@@ -182,7 +185,11 @@ Results are per label: each carries `allSuccess`, and on failure `overCapacity`,
 or nothing.
 
 ```json
-{"action":"add","profileIds":[900001],"labelIds":["501"],"resourceType":"KEYWORD","associations":[{"resourceKey":"sample keyword","dataSource":"keyword"}]}
+{"action":"add","profileIds":["900001"],"labelIds":["501"],"resourceType":"KEYWORD","associations":[{"resourceKey":"sample keyword","dataSource":"keyword"}]}
+```
+
+```json
+{"action":"add","profileIds":["900001"],"labelIds":["501"],"resourceType":"CAMPAIGN","associations":[{"resourceKey":"10501","dataSource":"sponsoredProducts","campaignProfileId":"900001"}]}
 ```
 
 ## The 200-label ceiling
@@ -191,3 +198,20 @@ Any operation whose **affected** labels - the ids you passed plus their descenda
 is refused before anything is written: `Operation affects more than 200 labels; narrow the
 selection`, or `Too many affected children; narrow the operation to at most 200 labels`. It is
 not a partial apply and not a warning. Narrow the selection and call again.
+
+## Rate limits
+
+Label writes (`save_labels`, `delete_labels`, `manage_label_resources`) share the write budget
+of **20 calls/min** per tenant+tool and per user+tool (reads get 120); whether limiting is
+enabled is an environment setting.
+
+- **`rate_limited` means the call did not run**: nothing was written. Wait the
+  `retryAfterSeconds` it returns - the deployed limit can differ from the number above, and
+  the returned wait wins - then send the same call once. Do not retry immediately or in a loop.
+- **Same value on many labels -> one batch call**, up to the tool's batch limit, not one call
+  per label. Loop one label at a time only when the values differ per label, and pace that
+  loop.
+- **One writer per tenant at a time.** The tenant budget is shared by every user and agent in
+  the tenant, so parallel writers throttle each other - run them one after another.
+- **If a long run keeps hitting `rate_limited`,** tell the user it is being throttled and how
+  far it got. Do not stop half way without saying which items are done.

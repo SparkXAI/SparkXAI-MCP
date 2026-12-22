@@ -8,12 +8,21 @@ it's not supported for that ad type and don't send it.
 
 **Two different failure modes, depending on the field:**
 
-- **SP-only fields on an SB group are now rejected outright.** The call fails with
+- **SP-only fields on an SB group are rejected outright.** The call fails with
   `X is not supported for sponsoredBrands; remove it or set to 0` (`set to null` for numeric
-  ranges), listing **every** offending field at once, and **nothing is applied** - including
-  the valid parts of your call. Enforced fields: `bidAmazonBusinessStatus`, `btbRangeStatus`,
-  `btbMin`, `btbMax`, `structPauseProductStatus`, `structPauseCampaignStatus`. Sending `0` /
-  `null` is fine; only an enabled value trips it.
+  ranges) and **nothing is applied** - including the valid parts of your call. The error names
+  only the **first** offending field, so remove all of them before retrying. Enforced fields:
+  `bidAmazonBusinessStatus`, `btbRangeStatus`, `btbMin`, `btbMax`,
+  `bidPerformanceStrictAcosStatus`, `bidAdPlaceStatus`, `bidAdPlaceRangeStatus`, `tosMin`,
+  `tosMax`, `pdpMin`, `pdpMax`, `rosMin`, `rosMax`, `structPauseProductStatus`,
+  `structPauseCampaignStatus`, `targetPausedAddStatus`. Sending `0` / `null` is fine; only an
+  enabled value trips it.
+- **`bidDaypartStatus` on an SB group is not rejected - and not written.** When you send it, the
+  server leaves it out of what it saves: the call succeeds and the switch does not change. A
+  template's `bidDaypartStatus` is different again: it is not turned off, not listed in the
+  summary, and may be passed on as the template has it. SB bid dayparting is Rule-only and cannot
+  be switched on here - tell the user to set it in the platform, and never report it as enabled
+  without reading the group back.
 - **One exception: a template applied cross-type is sanitized, not rejected.** When you apply
   an SP template to an existing SB group, the server zeroes the template's SP-only fields and
   the call succeeds; the response summary lists the switches that were turned off. If you also send `aiActionSettings`, the template's values are still
@@ -42,7 +51,8 @@ make a valid call: **platform supports it** AND **the tool exposes a field for i
 The gap that matters most: **the SD tools (`create_sd_ai_managed_group` /
 `edit_sd_ai_managed_group`) expose only a small set** - `status`, `optimizeType`, `acos`
 (edit adds `acosType`/`roasType`/`budgetType` + values), `budgetDynamicStatus`/
-`numType`/`num`, `budgetRedistributeStatus`, `targetHarvestStatus`, `aiPersonality`,
+`numType`/`num` (present but rejected - SD has no dynamic budget; only `budgetDynamicStatus=0`
+passes), `budgetRedistributeStatus`, `targetHarvestStatus`, `aiPersonality`,
 `campaignNameSign` (edit: `campaignNameRecoveryType`, `remark`). They do **not** expose
 the full `aiActionSettings`/`aiAutomation` action space (bid daypart / placement /
 struct pause / etc.). Those fields exist **only
@@ -65,18 +75,19 @@ the UI hides it and **MCP silently ignores the field** if you send it.
 Do not confuse this with the standalone **Rule-based Automation** Help Center article.
 Standalone automation templates can have broader support than the managed-group action
 space exposed by MCP. Example: Help Center lists **Placement Rules / 广告位规则** as
-SP/SB automation; the managed-group **广告位调价** action space supports SP and SB as well.
+SP/SB automation, while managed-group **广告位调价** remains SP-only here and SB templates
+must be filtered out when pairing a rule with this action space.
 
 **Per-ad-type support - UI/platform level, not a statement about MCP write support** (on SP/SB both the on/off switches and the word-list references of 添加否定定向 / 定向收割 and branded / competitor are writable, see above; SD's 定向收割 `targetHarvestStatus` and 预算重新分配 are writable):
 - **SP - all 12 (AI):** every row below.
-- **SB - 8:** 广告位调价, 分时调价, 按表现调价, 分时预算, 按表现调预算, 预算重新分配,
+- **SB - 7:** 分时调价 *(Rule only)*, 按表现调价, 分时预算, 按表现调预算, 预算重新分配,
   添加否定定向, 定向收割.
 - **SD - 2:** 预算重新分配, 定向收割.
 
 | 行动空间 (UI) | field family (rule#) | SP | SB | SD |
 |---|---|---|---|---|
-| 广告位调价 (placement bids) | `bidAdPlace` / placementAdjustment (19) | Y | Y | N |
-| 分时调价 (bid dayparting) | `bidDaypart` (2) | Y | Y | N |
+| 广告位调价 (placement bids) | `bidAdPlace` / placementAdjustment (19) | Y | N | N |
+| 分时调价 (bid dayparting) | `bidDaypart` (2) | Y | Y *(SB: Rule only, no AI)* | N |
 | 按表现调竞价 (bid by performance) | `bidPerformance` (181) | Y | Y | N |
 | B2B调价 | `bidAmazonBusiness` (noRule) | Y | N | N |
 | 分时预算 (budget dayparting) | `budgetDaypart` (13) | Y | Y | N |
@@ -99,14 +110,15 @@ SP/SB automation; the managed-group **广告位调价** action space supports SP
   something cannot be done: `negativeTargetStatus` = "let the AI add negatives" (group switch);
   `negativeTargetState` = the state of one specific negative (writable).
 - **SD supports only two** - `budgetRedistribute` + `targetHarvest`. Nothing else on SD.
-- **广告位调价 (placement bids) = SP and SB.** Enable it via
-  `aiActionSettings.bidAdPlaceStatus = 1`, with the same `tos`/`pdp`/`ros` bounds on both.
-  **For SD: skip it - do not send `bidAdPlaceStatus`**; SD does not support it.
-- **Not available for SB (SP-only)**: B2B调价, 定向暂停, 暂停商品, 暂停广告活动.
+- **广告位调价 (placement bids) = SP only.** Enable it via
+  `aiActionSettings.bidAdPlaceStatus = 1`. **For SD and SB: skip it - do not send
+  `bidAdPlaceStatus`.** On SB it is rejected outright (the whole call fails); on SD it is
+  simply not supported.
+- **Not available for SB (SP-only)**: 广告位调价, B2B调价, 定向暂停, 暂停商品, 暂停广告活动.
   If the user asks for any of these on an SB group, say it's SP-only and don't send it -
   enabling one now fails the entire request, not just that field.
-- **SB 分时调价 and 广告位调价 run in AI or Rule mode, like SP.** Earlier guidance that SB bid
-  dayparting is Rule-only is out of date.
+- **SB 分时调价 is Rule-only (no AI).** In AI-mode create/edit, don't enable it as an AI
+  switch on SB - tell the user it's Rule-only.
 - **`noRule` capabilities** (`budgetRedistribute`, `bidAmazonBusiness`) do **not** accept
   Rule-mode parameters - only their on/off switch. Never attach Rule configs.
 

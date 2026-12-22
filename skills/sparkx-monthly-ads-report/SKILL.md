@@ -10,7 +10,7 @@ description: >-
   quarterly/QBR-level strategic review (use quarterly-ads-report, not yet built).
   For a specified category's performance and peer comparison use sparkx-category-scorecard.
 metadata:
-  version: 1.3.0
+  version: 1.3.1
 ---
 
 # Monthly Ads Report
@@ -136,7 +136,7 @@ When calling `get_ads_perf`, also set the `language` parameter (`zh`/`en`/`ja`) 
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `profileIds` | array[long] | No | — | Target profile IDs. See "Resolving `profileIds`" below for the exact selection rules — don't default to "all stores" without checking those rules first |
+| `profileIds` | array[string] | No | — | Target profile IDs. See "Resolving `profileIds`" below for the exact selection rules — don't default to "all stores" without checking those rules first |
 | `month` | string (`YYYY-MM`) | No | Last full calendar month | The month this report covers. Always a **completed** month, not the current in-progress one |
 | `monthlyTarget` | object | No | — | Optional KPI target for this month (a single metric+target+direction), e.g. `{"metric": "ACOS", "target": 25, "direction": "at_most"}` or `{"metric": "Spend", "target": 50000, "direction": "at_least"}`. `direction` is `at_least` (hit or exceed the target) or `at_most` (stay at or under it). Supplied by the user/account team — not retrievable from any tool |
 | `compareBaseline` | enum | No | `mom+yoy` | `mom` \| `yoy` \| `mom+yoy`. **Controls only the KPI section (Step 3) baseline columns.** Structural analysis (Step 5) and product MoM changes (Step 6) are always month-over-month regardless of this setting — they always pull last-month data (2e/2g) |
@@ -229,7 +229,7 @@ The calls below are independent and can be issued in parallel. Every call needs 
 **a. This month, account-level KPIs**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "{this month start}",
   "dateEnd": "{this month end}",
@@ -244,7 +244,7 @@ No dimension in `select` — global aggregate across all campaigns. **If the AI-
 **d. This month, AdGroup-level (feeds structure + attribution)**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "adGroup",
   "dateStart": "{this month start}",
   "dateEnd": "{this month end}",
@@ -260,7 +260,7 @@ No dimension in `select` — global aggregate across all campaigns. **If the AI-
 **f. This month, Top ASINs**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "asin",
   "dateStart": "{this month start}",
   "dateEnd": "{this month end}",

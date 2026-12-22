@@ -25,7 +25,7 @@ level** next to `profileId`/`ids`:
 
 ```json
 {
-  "profileId": 123456,
+  "profileId": "123456",
   "ids": [1001, 1002],
   "operation": "BUDGET",
   "budgetType": 1,
@@ -44,7 +44,7 @@ Everything inside `request`; **Flat** operation params go in `batchParams`,
 ```json
 {
   "request": {
-    "profileId": 123456,
+    "profileId": "123456",
     "operation": "STATUS",
     "ids": [2001, 2002],
     "batchParams": { "status": 2 }
@@ -55,19 +55,12 @@ Everything inside `request`; **Flat** operation params go in `batchParams`,
 - **Flat** ops -> `batchParams`: `STATUS`, `BUDGET`, `TARGET_TYPE`, `ACOS`, `ROAS`,
   `TARGET_HARVEST`, `DYNAMIC_BUDGET`, `CAMPAIGN_NAME_SIGN`, `AI_PERSONALITY`.
 - **Action-space** ops -> `aiActionSettings` / `aiAutomation`: `BID_OPTIMIZATION`, `STRUCT_OPTIMIZATION`, `BUDGET_DAYPART`, `BUDGET_DYNAMIC_ACTION`, `BUDGET_REDISTRIBUTE`.
-  - **`BID_OPTIMIZATION` on SB** also takes the placement switches (`bidAdPlaceStatus`,
-    `bidAdPlaceRangeStatus`, `tos`/`pdp`/`ros` bounds) and `bidDaypartStatus`, the same as SP.
-  - **`BID_OPTIMIZATION` can turn ACOS priority mode on but not off.**
-    `bidPerformanceStrictAcosStatus=1` works for SP and SB ids. `bidPerformanceStrictAcosStatus=0`
-    rejects the whole batch, because the downstream batch would drop the `0` and still report
-    success. To turn it off, edit each group on its own with `save_sp_sb_ai_managed_group` in edit
-    mode (`aiGroupId` + `aiActionSettings.bidPerformanceStrictAcosStatus=0`).
   - **Target-switch operations (SP/SB):** `TARGET_HARVEST_ACTION`
     (`aiActionSettings.targetHarvestStatus`, `0`/`1`/`2`) and `TARGET_PAUSED_ADD`
-    (`aiActionSettings.targetPausedAddStatus`, `0`/`1`, **SP groups only**) are accepted, but only as a
-    switch: a call that carries neither the switch nor an `aiAutomation` is rejected (with
-    `aiAutomation` alone it goes through, but only rule modes change and no switch is written), and
-    word-list details can't be set.
+    (`aiActionSettings.targetPausedAddStatus`, `0`/`1`, **SP groups only**) are accepted; a
+    call that carries neither the switch nor an `aiAutomation` is rejected (with
+    `aiAutomation` alone it goes through, but only rule modes change and no switch is written).
+    `TARGET_HARVEST_ACTION` can also write its exclusion-list fields (next bullet).
     `TARGET_PAUSED_ADD` with any SB id fails the whole batch.
   - **Word-list operations (SP/SB):** `NEGATIVE_TARGET` (`negativeTargetStatus`) and `BRAND_TARGET`
     (`brandedStatus` / `brandedList` / `brandedMatchType` + the `competitor*` trio) are now accepted -
@@ -76,7 +69,12 @@ Everything inside `request`; **Flat** operation params go in `batchParams`,
     list rather than merging. In a batch the same-request rules are strict: a switch set to `1`
     needs **its list and its `MatchType`** in the same request, `[]` needs the matching switch set
     to `0` in the same request, and `competitorStatus=1` needs `brandedStatus=1`. List ids are
-    validated **once per request**, not per group. `TARGET_HARVEST_ACTION`'s exclusion fields apply
+    validated **once per request**, not per group. `BRAND_TARGET` with `brandedStatus=1` also
+    checks that every enabled / paused SP / SB campaign of every group in `ids` has a traffic
+    type (SP auto-targeting campaigns excepted), and it is the only
+    operation that accepts `request.campaignTrafficTypes` - see "Branded mode needs a traffic
+    type on every campaign" in [`coupling-rules.md`](coupling-rules.md).
+    `TARGET_HARVEST_ACTION`'s exclusion fields apply
     to SP/SB groups only - passing just `targetHarvestStatus` also works for SD groups.
     (`TARGET_HARVEST_ACTION` / `targetHarvest` are also valid on the **SD** tool.)
 
@@ -96,10 +94,6 @@ Everything inside `request`; **Flat** operation params go in `batchParams`,
 > `targetHarvest`.
 > On SD, `NEGATIVE_TARGET`, `BRAND_TARGET` and `TARGET_PAUSED_ADD` are not supported by
 > `edit_sd_ai_managed_group`; `TARGET_HARVEST_ACTION` is accepted there.
->
-> **The runtime tool description of `save_sp_sb_ai_managed_group` is out of date here**: it says
-> `negativeTarget` takes its switch from `aiActionSettings`, but the gateway rejects batch
-> `NEGATIVE_TARGET`. Follow this file, not the tool description.
 
 > **Never send `templateId` and `operation` together - which one wins depends on the tool.**
 > SD: `templateId` wins and the batch operation is ignored. SP/SB: `operation` wins and the
@@ -113,11 +107,11 @@ Use this map for SD at the top level and for SP/SB inside `batchParams`:
 |---|---|
 | `BUDGET` | `budgetType` + `budget` when type is 1/2, or `budgetType` + `budgetRatio` when type is 3 (**SP/SB only** - `edit_sd_ai_managed_group` rejects type 3) |
 | `STATUS` | `status` |
-| `TARGET_TYPE` | `optimizeType`; include only its documented companions (`acosStatus`, or `budgetDynamicStatus` + `numType` + `num`) when required by the selected target |
+| `TARGET_TYPE` | `optimizeType`; include only its documented companions (`acosStatus`, or - **SP/SB only** - `budgetDynamicStatus` + `numType` + `num`) when required by the selected target |
 | `ACOS` | `acosType=1` + `acos`; `acosType=2` + `acosStatus=1`; or `acosType=3` + `acosRatio` |
 | `ROAS` | `roasType=1` + `roas`; `roasType=2` alone for recommended mode; or `roasType=3` + `roasRatio` |
 | `TARGET_HARVEST` | `targetHarvestStatus` |
-| `DYNAMIC_BUDGET` | `budgetDynamicStatus`; when enabling, also `numType` + `num` |
+| `DYNAMIC_BUDGET` | **SP/SB only** (`edit_sd_ai_managed_group` rejects any non-zero `budgetDynamicStatus` and any `numType` / `num`): `budgetDynamicStatus`; when enabling, also `numType` + `num` |
 | `CAMPAIGN_NAME_SIGN` | `campaignNameSign`; when disabling, also `campaignNameRecoveryType` |
 | `AI_PERSONALITY` | `aiPersonality` (`1`-`5`; at least `3` for volume mode). **Legacy accounts only** - rejected where personality is set per action space; that route is `actionSpaceIntensity`, see [`ai-personality.md`](ai-personality.md) |
 | `actionSpaceIntensity` | `actionSpaces` (list of action-space names, or `["all"]`) + `intensity` (`1`-`5`, required). **Per-action-space accounts only.** `["all"]` with any SB id in `ids` fails the whole batch - see [`ai-personality.md`](ai-personality.md) |
@@ -127,29 +121,44 @@ The containers differ, but the mutual-exclusion rules do not: never send both
 
 ## Hard rules (both tools)
 
+- **Target groups must have AI on, except for `STATUS`.** For every other operation the
+  downstream skips a group whose `aiStatus` is not `1`, including `0` (never enabled), and
+  counts it as failed: `failedItems` says `aiStatus is not on`, and a `BUDGET` batch gives
+  only the count with no reason. If every group is skipped, the call fails with
+  `All N item(s) failed to update`. Read `aiStatus` first. For groups that are off, ask the
+  user whether to turn AI on with `STATUS` first; never turn it on yourself to push a change
+  through.
+- **Same value on many groups -> one batch, not a loop.** A per-group loop is for values that
+  differ per group, and it has to be paced (see the rate-limit bullets in
+  `managed-group-platform-notes.md`).
 - **One operation per request.** Don't change two different things in one call.
 - **Only that operation's params, in the right place.** Stray fields can make the
   downstream pick the wrong branch.
-- **`ids` max is 20 - both tools.** More than 20 ids per call is rejected by the backend
-  (prod-confirmed 2026-08-13), as is an empty `ids`. Over 20 -> split into batches of at
-  most 20 ids and run them serially, reading back after each.
+- **Send at most 20 ids per call - both tools.** `edit_sd_ai_managed_group` documents 20 as
+  its maximum. `save_sp_sb_ai_managed_group` does not enforce a count, but large batches can
+  run past the 30-second timeout and leave the outcome unknown, so keep it to 20 ids too. An
+  empty `ids` is rejected. Split larger sets, run the batches serially, and read back after
+  each.
 - **Validate `ids` against the profile.** The backend enforces profile authorization and
   **rejects cross-profile batches** (`profileId ... is not authorized for the current
   user`). Still read each group first and confirm all are under this profile and in the
   token's scope; keep every batch single-profile.
 - **Which groups can share one batch:**
   - **SP + SB can be mixed** for operations both support.
-  - **SP-only operations** (`structOptimization`) must **exclude SB**
-    ids - split them out; don't run them against SB. (`TARGET_PAUSED_ADD` is SP-only too:
+  - **SP-only operations** (`bidOptimization`, `structOptimization`) must **exclude SB**
+    ids - split them out; don't run them against SB. Any SB id fails the whole batch with
+    `Batch operation '<op>' is only supported for SP (sponsoredProducts) groups`. To change
+    performance bidding or the bid range on SB groups, edit them one at a time
+    (`aiGroupId` + `aiActionSettings`). (`TARGET_PAUSED_ADD` is SP-only too:
     any SB id fails the whole batch.)
   - **SD is always the other tool** (`edit_sd_ai_managed_group`) - never in the same call.
     A wrong-tool/wrong-type call is rejected (`campaignType must be sponsoredProducts or
     sponsoredBrands`), but split by `campaignType` from metadata first.
 - Support still follows the ad type - see [`action-space-matrix.md`](action-space-matrix.md)
-  (`budgetRedistribute`/`bidAmazonBusiness` are `noRule`).
-- **Word-list fields are unsupported:** do not use `BRAND_TARGET` or send branded,
-  non-branded, competitor, negative-target blacklist, or target-harvest blacklist
-  fields, even if the routed schema still exposes them.
+  (SB has no AI BidDaypart; `budgetRedistribute`/`bidAmazonBusiness` are `noRule`).
+- **Word-list fields are SP/SB only** (`NEGATIVE_TARGET`, `BRAND_TARGET`, and the exclusion
+  fields of `TARGET_HARVEST_ACTION`) and follow the same-request rules above. SD batches take
+  only `targetHarvestStatus`.
 
 ## Result is three-state - and success ids aren't always given
 

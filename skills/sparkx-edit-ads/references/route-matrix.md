@@ -5,6 +5,11 @@ The table lists registered `entity` + `action` routes. An unregistered pair thro
 
 `entity` values that have routes here: `campaign`, `keyword`, `target`, `productAd`,
 `negativeKeyword`, `negativeTarget`, `portfolio`, `adGroup`.
+
+`placement` is only a read entity of `get_entity_metadata`. Placement bid adjustments are
+written through `campaign` + `updatePlacementBid`, or `campaign` +
+`updateBusinessPlacementBid` for Amazon Business. `entity: "placement"` fails with
+`Batch update route is not implemented`.
 `action` values: `create`, `updateStatus`, `updateBudget`, `updateBiddingStrategy`,
 `updateAudienceBid`, `updatePlacementBid`, `updateBusinessPlacementBid`, `updateOffAmazonStrategy`, `updateBid`, `updateName`, `addPortfolio`,
 `removePortfolio`, `updateDates`, `archive`, `copy`.
@@ -50,8 +55,23 @@ that points at the field you thought you sent.
 | 31 | `negativeKeyword` + `createFromKeywordList` | `request.target` + `request.fromKeywordList` | `businessType=campaign` **SP only**; `adgroup` SP / SB | always |
 | 32 | `campaign` + `updateBusinessPlacementBid` | `request.data` | SP, one profile in a supported marketplace. Excludes `AMAZON_BUSINESS` and `AMAZON_HAUL` campaigns | always |
 | 33 | `campaign` + `updateOffAmazonStrategy` | `request.data` | SP in supported marketplaces. Excludes `AMAZON_BUSINESS` and `AMAZON_HAUL` campaigns | - |
+| 34 | `portfolio` + `updateName` | `request.data` | portfolio | - |
 
 `request.profileIds` is required on **every** route.
+
+## Which id field a `campaign` / `adGroup` route takes
+
+- On `campaign` routes `data[].id` and `data[].campaignId` are the same field: the
+  internal campaign ID. On `adGroup` routes `data[].id` and `data[].adGroupId` are the same
+  field: the internal ad group ID.
+- Send only one. If you send both they must be equal; otherwise the call is rejected before
+  anything runs and before a token is spent, with `request.data[<i>]: id=<a> and
+  campaignId=<b> differ; for entity=campaign both name the same internal campaign ID, send
+  only one` (`adGroupId` / `internal ad group ID` for `adGroup`).
+- Phase 1 and Phase 2 must carry the same request: swapping `id` for its alias between the
+  two calls counts as a changed parameter and the token is rejected.
+- On `adGroup` routes the parent `campaignId` is not an alias and is still rejected. The
+  parent ids of the `create` routes (`keyword`, `target`, `negativeKeyword`) work as before.
 
 ## Two easy-to-confuse pairs
 
@@ -82,6 +102,10 @@ rejections as `data.data.reason[]`, each entry carrying `index`, `field`, `rule`
 keep the submitted order to identify the campaign. `meta.hint` says the same thing per route,
 and the success count means accepted, not saved - read the value back with
 `get_entity_metadata` either way.
+
+**Route 34 does not use it either.** After the write it reads every portfolio back and returns
+the verified rows (`portfolioId`, `profileId`, `portfolioName`); if any name cannot be
+confirmed it returns `ambiguous_write` instead - query the portfolio before retrying.
 
 Neither family does per-item partial acceptance at validation time. Checking `data.code`
 for failure on a page route will never find one.

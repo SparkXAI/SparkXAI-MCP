@@ -5,7 +5,7 @@ Index and the cross-entity rules (currency, money types, which field to answer w
 
 ## campaign
 
-**`processStatus` and `offAmazonBudgetControlStrategy` are selectable readback fields only.** Per the underlying ads API, for the campaign
+**`processStatus`, `offAmazonBudgetControlStrategy` and `trafficType` are selectable readback fields only.** Per the underlying ads API, for the campaign
 entity the filterable set otherwise follows the return fields (so `aiGroupId`,
 `portfolioId` and `campaignStartDate`/`campaignEndDate` can all be used in `filters`, not
 just the core fields below; the `campaignAi*Date` fields are placeholders and not worth
@@ -25,6 +25,7 @@ readability only.
 | processStatus | string/null | Enriched delivery status. Selectable but **not filterable or sortable**; empty is unknown, not enabled/delivering |
 | biddingStrategy | string | `legacyForSales` / `autoForSales` / `manual` / `ruleBased` |
 | offAmazonBudgetControlStrategy | string/null | SP Off-Amazon strategy. Use `select: ["campaignId", "profileId", "offAmazonBudgetControlStrategy"]` to verify `MAXIMIZE_REACH` or `MINIMIZE_SPEND` after a write. An empty or missing value gives no evidence of either option. |
+| trafficType | string/null | Managed-group traffic type: `branded` / `unbranded` / `competitor`; `""` = not set (old data can show `auto`); `null` on SD rows. Returned only when `select` contains it, or when `filters` has `aiGroupId` and `select` is omitted or empty. **Not filterable (`filters.trafficType` is a parameter error) or sortable.** Requested but missing from a row = the lookup failed (`meta.hint` says so): retry, never read it as "not set". Written with `save_sp_sb_ai_managed_group` `request.campaignTrafficTypes` (`sparkx-edit-ai-group`) |
 | targetingType | string | `auto` / `manual` |
 | costType | string | `cpc` / `vcpm` |
 | isAiCreate | int | `1` / `0` |
@@ -82,7 +83,7 @@ Full convention, including the three exceptions, in
 |---|---|---|
 | campaignStartDate | **string — see date note below** | `"20260101"` *or* `"2026-01-01"`; may be `""` |
 | campaignEndDate | **string — see date note below** | same; `""` when there is no end date |
-| portfolioId | number | **This is the AMAZON portfolio ID, not the internal one** — see "Joining campaigns to portfolios" in [field-reference-other-entities.md](field-reference-other-entities.md) |
+| portfolioId | string | **This is the AMAZON portfolio ID, not the internal one** — see "Joining campaigns to portfolios" in [field-reference-other-entities.md](field-reference-other-entities.md) |
 | aiGroupId | number | — |
 | syncStatus | number | Result of pushing the campaign to Amazon: `0` still being pushed / `1` created on Amazon / `2` sync failed. Read `syncDesc` to distinguish an explicit rejection from a timeout or other error that leaves the Amazon result unconfirmed. Filterable (`in`, `notin`, `!=`, `ne`) and sortable. A successful create call only means the campaign was saved locally |
 | syncDesc | string | Failure detail when `syncStatus` is `2`. It can contain an explicit Amazon rejection such as `number of non archived campaigns exceeds the limit per advertiser`, or a request error that leaves the Amazon result unconfirmed. `SUCCESS` once synced |

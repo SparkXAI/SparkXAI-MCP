@@ -123,7 +123,7 @@ setting.
 - **Every returned field is filterable** on `keyword`, `negativeKeyword` and `negativeTarget`.
 - Internal ids (`keywordId`, `adGroupId`, `campaignId`, ...) come back as **numbers**;
   `profileId` and the Amazon-side ids (`amazonKeywordId`, `amazonTargetId`) are **strings**.
-  Write tools want the numeric ids as numbers and `profileId` quoted.
+  Write tools want the internal ids as numbers and `profileId` as a string.
 - When reading rows for a write, filter on **that entity's own state field** -
   `keywordState`, `negativeKeywordState`, `negativeTargetState` (there is no generic `state`,
   and an unknown filter field is a hard error) - e.g.
@@ -142,11 +142,11 @@ matches an unrelated row or nothing at all, with no error:
 **Correct join:** `campaign.portfolioId` -> `portfolio.amazonPortfolioId`, **and constrain both
 queries to the same `profileId`** (Amazon IDs are only unique within a store).
 
-**The two sides also have different JSON types.** `campaign.portfolioId` comes back as a
-**number** while `portfolio.amazonPortfolioId` comes back as a **string**, even though they
-hold the same id. Convert before comparing - matching `123` against `"123"` fails silently.
-(The "Amazon ids are returned as strings" rule is applied by field *name*, and this field is
-not named `amazon*`, so it escapes it.)
+**Both sides are strings.** `campaign.portfolioId` and `portfolio.amazonPortfolioId` both come
+back as decimal strings (the server stringifies a `campaign` row's `portfolioId` because it holds
+an Amazon ID), so compare them as strings - no conversion needed. Do not convert either side to a
+number: Amazon IDs above 2^53 are rounded by some clients. (Only `portfolio.portfolioId`, the
+internal ID, is a number - and it is not a join key for `campaign.portfolioId`.)
 
 ## Field-name traps across these entities
 
@@ -314,7 +314,7 @@ managed group's embedded Rule-mode configuration, query `entity: aiGroup` and in
 Product inventory rules are SKU/product-scoped and have no rule type in this campaign lookup.
 Their absence from `enabledRuleTypes` does not prove that no product inventory rule exists.
 
-**Return fields**: `amazonCampaignId` (long), `enabledRuleTypes` (array[int] — enabled rule type codes), `enabledRuleNames` (array[string] — human-readable rule names, already localized; there is no separate `Text` companion field for this one since the values are already human-readable)
+**Return fields**: `amazonCampaignId` (string), `enabledRuleTypes` (array[int] — enabled rule type codes), `enabledRuleNames` (array[string] — human-readable rule names, already localized; there is no separate `Text` companion field for this one since the values are already human-readable)
 
 **ruleType enum** (meaning of the ints in `enabledRuleTypes`):
 
@@ -338,11 +338,11 @@ Their absence from `enabledRuleTypes` does not prove that no product inventory r
 
 **Filter**: only `amazonCampaignId` (required)
 ```json
-{"amazonCampaignId": {"in": [123456789, 987654321]}}
+{"amazonCampaignId": {"in": ["123456789", "987654321"]}}
 ```
 Shorthand also accepted:
 ```json
-{"amazonCampaignId": [123456789, 987654321]}
+{"amazonCampaignId": ["123456789", "987654321"]}
 ```
 
 **Note**: `automationRule` does **not** support sort or pagination — results are returned in the **same order as the `amazonCampaignId` list you passed in `filters`** (not sorted by ID value; non-empty `orderBy` is rejected and `page` has no effect). It also has no outer `currency` field (rule configuration is not a monetary value).
@@ -350,9 +350,9 @@ Shorthand also accepted:
 **Full example**:
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "entity": "automationRule",
-  "filters": {"amazonCampaignId": {"in": [123456789, 987654321, 555555555]}},
+  "filters": {"amazonCampaignId": {"in": ["123456789", "987654321", "555555555"]}},
   "userContext": "Which automation rules are enabled on these campaigns"
 }
 ```
@@ -363,13 +363,13 @@ Response:
   "toolName": "get_entity_metadata",
   "data": {
     "rows": [
-      {"amazonCampaignId": 123456789, "enabledRuleTypes": [2, 4], "enabledRuleNames": ["Dayparting", "Harvest Keywords"]},
-      {"amazonCampaignId": 987654321, "enabledRuleTypes": [], "enabledRuleNames": []},
-      {"amazonCampaignId": 555555555, "enabledRuleTypes": [17, 19], "enabledRuleNames": ["Budget Performance", "Placement Rule"]}
+      {"amazonCampaignId": "123456789", "enabledRuleTypes": [2, 4], "enabledRuleNames": ["Dayparting", "Harvest Keywords"]},
+      {"amazonCampaignId": "987654321", "enabledRuleTypes": [], "enabledRuleNames": []},
+      {"amazonCampaignId": "555555555", "enabledRuleTypes": [17, 19], "enabledRuleNames": ["Budget Performance", "Placement Rule"]}
     ],
     "rowCount": 3
   },
-  "meta": {"effectiveProfileIds": [4404871489220462], "hint": "Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."}
+  "meta": {"effectiveProfileIds": ["4404871489220462"], "hint": "Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."}
 }
 ```
 

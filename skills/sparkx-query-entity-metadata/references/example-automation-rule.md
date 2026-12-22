@@ -4,9 +4,9 @@ Which automation rule **types** are enabled on a set of campaigns:
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "entity": "automationRule",
-  "filters": {"amazonCampaignId": {"in": [123456789, 987654321, 555555555]}},
+  "filters": {"amazonCampaignId": {"in": ["123456789", "987654321", "555555555"]}},
   "userContext": "Which automation rules are enabled on these campaigns"
 }
 ```
@@ -18,13 +18,13 @@ Response:
   "toolName": "get_entity_metadata",
   "data": {
     "rows": [
-      {"amazonCampaignId": 123456789, "enabledRuleTypes": [2, 4], "enabledRuleNames": ["Dayparting", "Harvest Keywords"]},
-      {"amazonCampaignId": 987654321, "enabledRuleTypes": [], "enabledRuleNames": []},
-      {"amazonCampaignId": 555555555, "enabledRuleTypes": [17, 19], "enabledRuleNames": ["Budget Performance", "Placement Rule"]}
+      {"amazonCampaignId": "123456789", "enabledRuleTypes": [2, 4], "enabledRuleNames": ["Dayparting", "Harvest Keywords"]},
+      {"amazonCampaignId": "987654321", "enabledRuleTypes": [], "enabledRuleNames": []},
+      {"amazonCampaignId": "555555555", "enabledRuleTypes": [17, 19], "enabledRuleNames": ["Budget Performance", "Placement Rule"]}
     ],
     "rowCount": 3
   },
-  "meta": {"effectiveProfileIds": [4404871489220462], "hint": "Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."}
+  "meta": {"effectiveProfileIds": ["4404871489220462"], "hint": "Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."}
 }
 ```
 

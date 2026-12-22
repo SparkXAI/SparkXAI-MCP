@@ -4,7 +4,7 @@ Enabled campaigns AND (spend > 100 OR sales > 1000):
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",

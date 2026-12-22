@@ -47,7 +47,8 @@ Flat operations use the type selectors and companion values inside `batchParams`
 
 ## Editable fields
 
-Top-level: `aiStatus` (`0`=off, `1`=on), `targetType` (`1` growth / `2` stability /
+Top-level: `aiGroupName` (rename: trimmed, max 200 characters; blank or control / invisible
+characters are rejected; omit it to keep the current name), `aiStatus` (`0`=off, `1`=on), `targetType` (`1` growth / `2` stability /
 `3` volume / `4` growth with budget utilization priority), `acos`, `campaignIds`, `campaignNameSign`,
 `aiPersonality` (`1`-`5`, **>=3 when `targetType=3`**), and the nested
 `aiActionSettings` / `aiAutomation` objects.
@@ -72,6 +73,12 @@ confirm. If you just want to change settings and not membership, **omit `campaig
 entirely.** (Confirm the replace-vs-append semantics with the backend before relying on
 either.)
 
+**On a group in branded mode (`brandedStatus=1`), sending `campaignIds` also runs the
+traffic-type check on those campaigns**: each one except SP auto-targeting campaigns needs a
+`trafficType` already, or an entry in `request.campaignTrafficTypes` in the same request -
+otherwise nothing is written. See "Branded mode needs a traffic type on every campaign" in
+[`coupling-rules.md`](coupling-rules.md).
+
 Action-space field names, coupling rules, and the SP/SB support differences are in
 [`field-reference.md`](field-reference.md), [`coupling-rules.md`](coupling-rules.md),
 and [`action-space-matrix.md`](action-space-matrix.md). The same rules apply on edit:
@@ -87,7 +94,7 @@ Multi-group edit uses the **operation-based batch protocol** - inside `request`:
 three-state result handling. See [`batch.md`](batch.md).
 
 **SP and SB can be batched together** for operations both support; **SP-only operations**
-(`structOptimization`) must **exclude SB** ids. (`targetPausedAdd` is SP-only too; see the target-switch note in [`batch.md`](batch.md).) **SD**
+(`bidOptimization`, `structOptimization`) must **exclude SB** ids. (`targetPausedAdd` is SP-only too; see the target-switch note in [`batch.md`](batch.md).) **SD**
 always uses the other tool (`edit_sd_ai_managed_group`) - never in the same call.
 
 ## Example - retarget one SP group to volume with an aggressive personality
@@ -95,7 +102,7 @@ always uses the other tool (`edit_sd_ai_managed_group`) - never in the same call
 ```json
 {
   "request": {
-    "profileId": 3721212165742,
+    "profileId": "3721212165742",
     "aiGroupId": 826117,
     "targetType": 3,
     "aiPersonality": 4

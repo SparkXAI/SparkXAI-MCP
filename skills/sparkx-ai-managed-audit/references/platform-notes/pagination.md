@@ -27,7 +27,7 @@ rebuilding the request. No action is emitted when there is nothing to do, so an 
 
 | Tool | `next` |
 |---|---|
-| `get_ads_perf`, `get_entity_metadata` (paginated entities), `get_amc_audience_perf`, `get_keyword_list` | yes, whenever `hasNextPage` is true |
+| `get_ads_perf`, `get_entity_metadata` (paginated entities), `get_ads_report`, `get_keyword_list` | yes, whenever `hasNextPage` is true |
 | `get_peer_benchmark` | yes, but only when you passed `page` yourself |
 | `get_operation_log` | yes in paging mode. Limit-only mode has no `page`, so no `next` there. Either mode can additionally carry `split` / `narrow` when the result is incomplete - see `sparkx-query-operation-log` |
 | `get_entity_metadata` with `entity='aiGroup_schedule'` | no - it is not paginated at all |

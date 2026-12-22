@@ -23,7 +23,7 @@ that field empty, so **do not rely on it alone**: when it is empty or any other 
 pool as unknown and keep the confirmation flow below. It is also a filter on
 `entity: amcAudience`, echoed back on that entity's own rows.
 
-**And you cannot infer it from a name.** `get_ads_perf(factEntity='campaignAudience')`
+**And you cannot infer it from a name.** `get_ads_report(factEntity='campaignAudience')`
 resolves audience names for **both** pools - it reads them from the report table, not from AMC
 - so seeing a name there says nothing about the type. A live campaign bound to the
 Amazon-built audience "High interest based on shopping history" showed its name there
@@ -85,7 +85,7 @@ Both conditions filter **server-side**. One query answers it:
 ```json
 {
   "entity": "campaign",
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "userContext": "Find SP/SB campaigns without an audience bound",
   "filters": {
     "audienceId": "",
@@ -108,7 +108,7 @@ To go the other way - which campaigns use a *particular* audience - filter
 `{"audienceId": "<id>"}` with the same `campaignType` pairing.
 
 The reverse question - *which* campaigns do have one, with performance attached - is
-`get_ads_perf(factEntity='campaignAudience')`. **Do not derive the unbound set from it by
+`get_ads_report(factEntity='campaignAudience')`. **Do not derive the unbound set from it by
 subtraction.** Whether a campaign appears there is decided by an inner join onto the audience
 report table, and `campaign.audienceId` plays no part in it - so a campaign that is genuinely
 bound can be missing entirely (observed: 273 bound campaigns on one profile, `total: 0`).

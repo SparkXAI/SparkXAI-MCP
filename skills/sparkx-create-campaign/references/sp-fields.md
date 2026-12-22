@@ -4,7 +4,7 @@ Request shape:
 
 ```
 {
-  "profileId": 4404871489220462,
+  "profileId": "4404871489220462",
   "campaigns": [ { ...campaign..., "adGroups": [ { ...adGroup..., <child lists> } ] } ]
 }
 ```
@@ -62,7 +62,7 @@ a campaign to rule-based bidding has to happen in the console.
 | 亚马逊及其他网站 / Amazon and beyond | omit `siteRestrictions` |
 | 亚马逊企业购 / Amazon Business | `siteRestrictions: "AMAZON_BUSINESS"` |
 
-Choosing Amazon Business is what makes `siteAmazonBusinessAdjustment`, every `audience*`
+Choosing Amazon Business is what makes a non-zero `siteAmazonBusinessAdjustment` (0 is accepted), every `audience*`
 field and `offAmazonBudgetControlStrategy` illegal — in the console those controls belong to
 the "Amazon and beyond" branch and disappear.
 
@@ -97,7 +97,7 @@ tool defaults to `MINIMIZE_SPEND`.
 | `targetingType` | enum | yes | `auto` / `manual` - decides which child lists are legal |
 | `biddingStrategy` | enum | **yes** | `legacyForSales` / `autoForSales` / `manual`. **No default** - omitting it stores an empty strategy |
 | `state` | enum | no | `enabled` / `paused`. Use `paused` while testing |
-| `portfolioId` | long | no | **the `amazonPortfolioId`** from `get_entity_metadata(entity='portfolio')` — **not** that response's own `portfolioId`, which is the platform-internal one. That field arrives as a **string**; send it here as a **number**. Verified against this shop's portfolios; a wrong or foreign id is rejected |
+| `portfolioId` | string | no | **the `amazonPortfolioId`** from `get_entity_metadata(entity='portfolio')` — **not** that response's own `portfolioId`, which is the platform-internal one. That field arrives as a **string**; send it here as a **string** too (a JSON number is rejected: IDs above 2^53 are rounded by some clients when sent as JSON numbers). Verified against this shop's portfolios; a wrong or foreign id is rejected |
 | `aiGroupId` | long | no | an existing managed group. A bad value returns "get aiGroupName failed" |
 | `adGroups` | array | yes | non-empty, at most **50** |
 
@@ -108,7 +108,7 @@ tool defaults to `MINIMIZE_SPEND`.
 | `topAdjustment` | Top of search (first page) | integer percentage **0-900** |
 | `productPageAdjustment` | Product pages | integer percentage 0-900 |
 | `restOfSearchAdjustment` | Rest of search | integer percentage 0-900 |
-| `siteAmazonBusinessAdjustment` | — | integer percentage 0-900; SP-only; **illegal together with `siteRestrictions`** |
+| `siteAmazonBusinessAdjustment` | — | integer percentage 0-900; SP-only; **with `siteRestrictions` set, omit it or send 0 (non-zero is rejected)**; non-zero only on US / CA / MX / UK / DE / FR / IT / ES / IN / JP (**not AU**, unlike `siteRestrictions`) |
 
 > ⚠️ The **edit** tool (`batch_update_ads` + `updatePlacementBid`) uses the same three SP
 > names, so placement fields carry over between creating and editing an SP campaign. They do
@@ -120,9 +120,9 @@ tool defaults to `MINIMIZE_SPEND`.
 | Field | Notes |
 |---|---|
 | `offAmazonBudgetControlStrategy` | `MINIMIZE_SPEND` (default, matching the console) or `MAXIMIZE_REACH`. **Not defaulted when `siteRestrictions` is set** |
-| `siteRestrictions` | only `AMAZON_BUSINESS`; only on **US / CA / MX / UK / DE / FR / IT / ES / IN / JP** |
+| `siteRestrictions` | only `AMAZON_BUSINESS`; only on **US / CA / MX / UK / DE / FR / IT / ES / IN / JP / AU** |
 
-Setting `siteRestrictions` makes `siteAmazonBusinessAdjustment`, **all `audience*` fields**
+Setting `siteRestrictions` makes a non-zero `siteAmazonBusinessAdjustment` (0 is accepted), **all `audience*` fields**
 and `offAmazonBudgetControlStrategy` illegal - omit them all.
 
 ### Audience

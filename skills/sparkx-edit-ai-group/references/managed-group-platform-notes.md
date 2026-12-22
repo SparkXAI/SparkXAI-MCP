@@ -85,6 +85,11 @@ silently and never present it as if it took effect.**
 - **A profileId outside the token's grant is rejected outright** (`profileId X is not
   authorized for the current user`) - nothing partial is applied. Take profile IDs verbatim
   from `get_user_authorized_context`.
+- **Send `profileId` as a string** (for example `"4404871489220462"`): a 16-digit number can be
+  rounded by the client. When `profileId … is not authorized` or
+  `AI managed group not found` adds `ID(s) [...] may have been rounded by the client`, copy the
+  id again from `get_user_authorized_context` and resend it as a string; do not try other
+  profiles.
 
 ## Response envelope
 
@@ -111,6 +116,17 @@ or from the surrounding pipeline:
   to plan against rather than something you can count on being off. A serial "write, read
   back, write, read back" loop over many groups can hit it - pace it, and on `rate_limited`
   wait `retryAfterSeconds` rather than retrying immediately.
+- **`rate_limited` means the call did not run**: nothing was written. Wait the
+  `retryAfterSeconds` it returns - the deployed limit can differ from the number above, and
+  the returned wait wins - then send the same call once. Do not retry immediately or in a loop.
+- **Same value on many groups -> one batch, not one call per group.** To give many groups the
+  same value, use one `operation` batch (see the batch limits in the edit skill) instead of
+  one call per group. Loop one group at a time only when the values differ per group, and
+  pace that loop.
+- **One writer per tenant at a time.** The tenant budget is shared by every user and agent in
+  the tenant, so parallel writers throttle each other - run them one after another.
+- **If a long run keeps hitting `rate_limited`,** tell the user it is being throttled and how
+  far it got. Do not stop half way without saying which items are done.
 - `requestId` is your support handle. **Quote it when reporting a failed write to the
   user.**
 - When `recoveryHint` is present, use it and relay it to the user.
@@ -151,6 +167,11 @@ applied. **Always verify with a `get_entity_metadata(profileIds=[...],
 entity='aiGroup', userContext='...')` read before retrying** - a blind retry can
 create a duplicate group. (`get_entity_metadata` requires `profileIds`, `entity`,
 `userContext` on every call.)
+
+A timeout does not always arrive as the `Request timed out…` hint: a single-group SP/SB save
+can return a raw message containing `Read timed out`. Treat both the same way. After the
+read-back, resend only the groups whose value did not change. For a batch that timed out,
+resend those groups in smaller batches, never the same batch again.
 
 ## Verify, don't trust the envelope
 

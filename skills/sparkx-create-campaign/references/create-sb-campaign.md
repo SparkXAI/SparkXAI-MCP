@@ -36,8 +36,14 @@ A brand entity belonging to another shop is rejected. Never invent any of these.
   `bidOptimization` is `true` they do not take effect and are reset to 0, so omit them in that
   case. `bidOptimization` defaults to `true`, or to `false` when any non-zero adjustment is
   sent.
-- **SP-only, never send on SB**: `siteRestrictions`, `siteAmazonBusinessAdjustment`,
-  `offAmazonBudgetControlStrategy`, and the SP placement field names.
+- **SP-only, never send on SB**: `siteAmazonBusinessAdjustment` (SB has no Amazon Business bid
+  adjustment), `offAmazonBudgetControlStrategy`, and the SP placement field names.
+- **`siteRestrictions` works on SB (the 站点 / Sites radio).** To create an Amazon Business
+  campaign send `siteRestrictions: "AMAZON_BUSINESS"` on the campaign; for the default Amazon site
+  omit it. Never send `AMAZON` (campaign lists return that value for the default site, but
+  creation rejects it) or `AMAZON_HAUL`. It is available on US / CA / MX / UK / DE / FR / IT / ES /
+  IN / JP / AU (the same list as SP). The site cannot be changed after creation. It can be
+  combined with the `audience*` fields (unlike SP, where the downstream drops them).
 - **Name characters.** SB campaign names must not contain `!` `%` `#` `<` `>` or Arabic
   characters; SB ad group names must not contain Arabic characters (the five symbols are
   allowed there). Neither may contain `❤ ★ ♥ ☆ ™ © €`, and no name of any

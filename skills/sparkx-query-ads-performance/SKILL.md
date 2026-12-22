@@ -7,10 +7,10 @@ description: >-
   Keywords: ad data, performance, spend analysis, ACOS, sales, conversion rate,
   campaign performance, adGroup comparison, keyword analysis, ASIN ads, search term report,
   daily/weekly/monthly trends, top N ranking, week-over-week, year-over-year,
-  hourly data, by hour, intraday, AMS, Amazon Marketing Stream, keyword placement,
+  Amazon Business placements, campaign audience reports, hourly data, by hour, intraday, AMS, Amazon Marketing Stream, keyword placement,
   vendor, seller, distributorView, sellingProgram, shipped revenue, ordered revenue, TACOS
 metadata:
-  version: 1.5.0
+  version: 1.5.1
 ---
 
 # Query Ads Performance Skill
@@ -30,15 +30,15 @@ If `get_ads_perf` is there but another tool this skill needs is not, the connect
 
 ## MCP Tool
 
-This skill maps to MCP tool: **`get_ads_perf`**. Required scope: `amazon_sa_performance_data:read`.
+Use `get_ads_perf` for grouped performance queries and `get_ads_report` for Amazon Business placement and campaign audience lists. Required scope: `amazon_sa_performance_data:read`.
 
-Profile scope is resolved from the authenticated bearer token. `profileIds` is **required** — always call `get_user_authorized_context` first to obtain authorized profile IDs, then pass one or more into `profileIds`. **Every requested ID must be authorized: one unauthorized value fails the entire call** with `invalid_params` / `Requested profileIds contain unauthorized values` — nothing is silently dropped and you never get a partial result (see Platform-Wide Rules below). Take the IDs verbatim from `get_user_authorized_context`; don't hand-type them or reuse them from an earlier session. If the user didn't specify a store, pass **all** authorized `profileIds`. Never pass `tenantId` or `userId`; the server derives them from the token.
+Call `get_user_authorized_context` first and pass the authorized store IDs in `profileIds`. If the user didn't specify a store, pass **all** authorized `profileIds`. One unauthorized ID fails the entire request. `get_ads_report` returns `profile_out_of_range`. `get_ads_perf` returns `invalid_params` with `Requested profileIds contain unauthorized values`. The bearer token supplies `tenantId` and `userId`.
 
 **`userContext` (required)**: Must pass a non-empty string on every call. Preserve the user's original query as much as possible, plus the agent's reason for calling this tool. Summarize if too long, max 100 characters.
 
 ## Platform-Wide Rules
 
-**Before using this tool, read the index [`references/platform-notes.md`](references/platform-notes.md)** and open the topic file you need — together they cover auth flow, permission scopes, error handling, pagination/date-limit tables, the Ratio Metric Display Rule (ACOS/CTR/CVR/TACOS), currency rules, the tool-selection decision tree, and implicit inference rules shared across all 3 read tools. That file ships inside this same skill folder, so it travels with this skill regardless of how it's packaged/installed. This SKILL.md only covers what's specific to `get_ads_perf`.
+**Before using this tool, read the index [`references/platform-notes.md`](references/platform-notes.md)** and open the topic file you need — together they cover auth flow, permission scopes, error handling, pagination/date-limit tables, the Ratio Metric Display Rule (ACOS/CTR/CVR/TACOS), currency rules, the tool-selection decision tree, and implicit inference rules shared across all 3 read tools. That file ships inside this same skill folder, so it travels with this skill regardless of how it's packaged/installed. This SKILL.md only covers what's specific to `get_ads_perf` and [`get_ads_report`](#report-lists-with-get_ads_report).
 
 ## When to Use
 
@@ -63,10 +63,9 @@ The query subject determining aggregation granularity:
 - `searchTerm`: search term level. `queryType`, when specified, only accepts `keyword` / `product` — **`auto` is rejected outright**. **Omitting `queryType` entirely is valid** and returns the SP/SB search-term set (manual keyword/product terms mixed with Auto-matched terms) — this is currently the only way to retrieve Auto-targeting search terms; filter by `matchType_` to isolate them (see field-reference.md and the search-term example)
   For SD matched targets, explicitly select `sponsoredDisplay` in a `campaign.campaignType_` equality or `in` filter and omit `queryType` or use `product`. Selecting a campaign ID alone uses the default SP/SB report.
 - `placement`: ad placement level
-- `productAd`: product ad level — **this is the entity for per-product advertising performance.** Its rows are already one per advertised product, so "spend/ACOS by ASIN or SKU" is a `productAd` query. Do **not** answer that by taking another entity and adding `productAd.asin_` as a dimension; see Dimension Entities below
+- `productAd`: product ad level — **this is the entity for per-product advertising performance.** Its rows are already one per advertised product, so "spend/ACOS by ASIN or SKU" is a `productAd` query. Do **not** answer that by taking another entity and adding `productAd.asin_` as a dimension; see Dimension Entities below. Rows cover both SP and SD; for SP only, filter `p.campaignType_` to `sponsoredProducts`
 - `asin`: ASIN business data level (adds business metrics like TotalSalesAmount, TACOS)
 - `keywordPlacement`: keyword × placement joint level, sourced from Amazon Marketing Stream (AMS) — **hourly by nature, SP only, max 7-day span**. See Hourly / AMS Data below
-- `campaignAudience`: one audience segment from the report table × that campaign's metrics, plus the campaign's current audience bid adjustment. Covers **both** audience types, custom AMC and Amazon-built. **SP / SB only, and only campaigns that have rows in the audience report table** - which is not the same as "currently bound". Its contract differs from every other entity; see "factEntity: campaignAudience" below
 
 Passing an unsupported value fails with `invalid_params`; the enum above is the complete list.
 
@@ -91,7 +90,7 @@ Auxiliary tables for joining and aggregating — referenced via `select`/`filter
   "dateStart": "YYYY-MM-DD",
   "dateEnd": "YYYY-MM-DD",
   "metrics": ["metric_list"],
-  "profileIds": [1234567890123456],
+  "profileIds": ["1234567890123456"],
   "select": ["dimension_field_list"],
   "groupBy": ["same as select, only needed if select contains a custom aggregate expression"],
   "filters": {},
@@ -106,19 +105,19 @@ Auxiliary tables for joining and aggregating — referenced via `select`/`filter
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
-| profileIds | array[long] | **Yes** | — | Profile IDs from `get_user_authorized_context` -> `profiles[].profileId`. **All must be authorized** — one unauthorized value fails the whole call |
-| factEntity | string | **Yes** | — | Fact entity type. Enum: `campaign` / `adGroup` / `target` / `searchTerm` / `placement` / `productAd` / `asin` / `keywordPlacement` / `campaignAudience` |
+| profileIds | array[string] | **Yes** | — | Profile IDs from `get_user_authorized_context` -> `profiles[].profileId`, **as decimal strings** (`"4404871489220462"`); IDs above 2^53 are rounded by some clients when sent as JSON numbers. JSON numbers are rejected. **All must be authorized** — one unauthorized value fails the whole call |
+| factEntity | string | **Yes** | — | Fact entity type. Enum: `campaign` / `adGroup` / `target` / `searchTerm` / `placement` / `productAd` / `asin` / `keywordPlacement` |
 | dateStart | string | **Yes** | — | Start date `YYYY-MM-DD`. Max span vs `dateEnd` is 90 inclusive calendar days (see `references/platform-notes/dates-and-timezones.md` for the precise off-by-one-safe definition) — **7 days for hourly/AMS queries**; cannot be more than 15 months before today |
 | dateEnd | string | **Yes** | — | End date `YYYY-MM-DD`. Default to yesterday if user gives no end date (the current store-local day is still accumulating). Note that yesterday is final for traffic/spend only - conversions keep accruing for 7-14 days, see Conversion metrics in the field reference |
 | metrics | array[string] | **Yes** | — | Metric fields (non-empty). Must be valid for the chosen `factEntity` — see Metrics × Entity Support Matrix below |
 | userContext | string | **Yes** | — | User's original query + reason, max 100 chars |
-| select | array[string] | No | [] | Dimension fields, format `entity.field_`; omit for global aggregate (no grouping). **The response returns the plain name** (`asin.asin_` in, `asin` out) — request and response are not symmetric, see below. **`campaignAudience` reads this as an output field whitelist of bare names instead** — see that section |
+| select | array[string] | No | [] | Dimension fields, format `entity.field_`; omit for global aggregate (no grouping). **The response returns the plain name** (`asin.asin_` in, `asin` out) — request and response are not symmetric, see below. |
 | groupBy | array[string] | No | same as select | GROUP BY fields. Only needed explicitly when `select` contains a custom aggregate expression — otherwise auto-filled from raw dimension fields in `select` |
 | filters | object | No | {} | Filter conditions — supports simple value / operator / AND-OR nesting |
 | orderBy | array[object] | No | [] | `[{"field": "Spend", "direction": "DESC"}]` (direction ASC or DESC, default DESC) |
 | page | int | No | 1 | Page number (1-based). **`page` ≤ 0 is an error**, not a fallback to 1 |
 | pageSize | int | No | 100 | Rows per page, **max 500**. **Out of range (≤0 or >500) is an error**, not clamped — floor any computed value at 1 |
-| queryType | string | No | — | Meaningful only for `factEntity: target` (semantically required there: `keyword`/`product`/`auto`) and `factEntity: searchTerm` (optional — `keyword`/`product` select text or ASIN results, `auto` errors, **omitting it returns SP/SB search terms by default, manual + Auto mixed**). **On any other `factEntity` it is now REJECTED**, not ignored: `Parameter 'queryType' is only supported for factEntity in [target, searchTerm]; omit it for factEntity=<x>`. It used to pass silently, so a call that worked before can start failing — drop the parameter rather than changing `factEntity` to match it. Fact sources with their own provider, such as `campaignAudience`, reject it with their own message instead |
+| queryType | string | No | — | Meaningful only for `factEntity: target` (semantically required there: `keyword`/`product`/`auto`) and `factEntity: searchTerm` (optional — `keyword`/`product` filter to that source, `auto` errors, **omitting it returns the SP/SB search terms, manual + Auto mixed; SD matched targets come only with an explicit `sponsoredDisplay` filter on `campaign.campaignType_`**). **On any other `factEntity` it is now REJECTED**, not ignored: `Parameter 'queryType' is only supported for factEntity in [target, searchTerm]; omit it for factEntity=<x>`. It used to pass silently, so a call that worked before can start failing — drop the parameter rather than changing `factEntity` to match it. |
 | timeGranularity | string | No | daily | `daily` / `hourly`. **`hourly` is only valid with `factEntity: campaign`**; any other value or entity combination is an error. See Hourly / AMS Data below |
 | language | string | No | **en** | Enum translation language: `zh` / `en` / `ja`. An unrecognized value silently falls back to `en`, so set it explicitly to match the user's language |
 
@@ -132,13 +131,13 @@ Auxiliary tables for joining and aggregating — referenced via `select`/`filter
   - Example: `date` — note this field is returned in **`YYYYMMDD`** format (e.g. `"20240601"`), different from the `dateStart`/`dateEnd` request params' `YYYY-MM-DD` format. See Date Format above.
 - **SearchTerm fields** (no entity prefix, but keep `_` suffix): unlike every other entity, searchTerm dimension fields drop the `entity.` prefix
   - Example: `query_`, `matchType_`, `targetId_`, `adGroupId_`, `campaignId_`
-- **KeywordPlacement fields** — **write bare names in the request, read `_`-suffixed names in the response.** This entity is the second exception to the convention, and it's asymmetric:
+- **KeywordPlacement fields** — **write bare names in the request; the response uses the same bare names.** This entity is the second exception to the convention:
   - In `select` / `filters` / `orderBy`, write the bare name: `keywordId`, `keywordText`, `matchType`, `placement`, `campaignId`, `adGroupId`. These six are explicitly mapped and are the form to use.
-  - In the returned rows, the keys come back suffixed: `keywordId_`, `keywordText_`, `matchType_`, `campaignId_`, `adGroupId_`, plus `placement`, `hour` (0-23), `date`, `profileId_`. So you request `keywordText` and read `keywordText_`.
-  - **Don't echo the response form back into a request.** A `keywordPlacement.<field>` reference is translated literally, so it only works if it happens to match the underlying column exactly — `keywordPlacement.keywordText_` resolves, but `keywordPlacement.placement_` fails (that column is `placement`, with no underscore). The bare form has no such trap. Also don't carry these bare names into any other `factEntity`.
+  - In the returned rows, the keys are bare too, as on every entity (the server strips the table prefix and the trailing `_` from every response key): `keywordId`, `keywordText`, `matchType`, `campaignId`, `adGroupId`, `placement`, plus `hour` (0-23), `date`, `profileId`. So you request `keywordText` and read `keywordText`.
+  - **Don't add a prefix or a `_` suffix in the request.** A `keywordPlacement.<field>` reference is translated literally, so it only works if it happens to match the underlying column exactly — `keywordPlacement.keywordText_` resolves, but `keywordPlacement.placement_` fails (that column is `placement`, with no underscore). The bare form has no such trap. Also don't carry these bare names into any other `factEntity`.
   - **`campaignType` filters are a no-op here** — the data source is SP-only, so a `campaignType` filter is dropped rather than pushed down: filtering for `sponsoredProducts` changes nothing, and filtering for `sponsoredBrands`/`sponsoredDisplay` gives you an empty result that means "wrong entity", not "no data". Don't use this entity to compare ad types.
 - **`p.` prefix — the current fact table's own columns.** `p.` is an alias for whatever `factEntity` you set, so it reaches **only the columns that fact table actually has** — it is not a way to address any field. Use it in `filters` to narrow the fact table directly without pulling in another entity's metadata, and in custom aggregate expressions.
-  - Example: `{"p.adGroupId_": [466887929194893]}`, `sum(p.impression) as total_impressions`
+  - Example: `{"p.adGroupId_": ["466887929194893"]}`, `sum(p.impression) as total_impressions`
   - **`p.adGroupId_` exists on `adGroup`, `target`, `searchTerm`, `productAd` and `keywordPlacement` only.** `campaign`, `placement` and `asin` carry no ad-group column, and `campaignAudience` has its own contract entirely. For any other column, check that entity's table in `references/field-reference.md` first.
   - A `p.` column the fact table doesn't have **fails loudly** (`invalid_params`) and the error lists the valid `p.` fields for that entity — so it is safe to try, but read the list rather than guessing again.
   - The `entity.field_` form reaches the same column where both exist (`adGroup.adGroupId_`), but it asks the planner to resolve the entity, which may add a metadata join. `p.` is the direct form.
@@ -160,7 +159,21 @@ Do not just write `week`/`month` as bare field names — use the exact ClickHous
 
 **This does not raise the 90-day cap.** If the user's window exceeds 90 days, first split into multiple calls each with `dateStart`/`dateEnd` spanning ≤90 days — aggregation only reduces the row count *within* each of those calls.
 
-## `factEntity: campaignAudience` — audience performance
+## Report lists with `get_ads_report`
+
+Move existing campaign audience queries from the standalone AMC audience performance tool or from `get_ads_perf` to `get_ads_report` with `factEntity: "campaignAudience"`. Use `factEntity: "businessPlacement"` for the Amazon Business placement list. Ordinary grouped placement metrics remain on `get_ads_perf` with `factEntity: "placement"`.
+
+Pass `factEntity`, authorized `profileIds`, `dateStart`, `dateEnd`, and `userContext`. Optional parameters are `metrics`, `select`, `filters`, `orderBy`, `search`, `page`, and `pageSize`. One sort is allowed and defaults to Spend DESC. Read `data.rows` and `data.rowCount` for this page, and `meta.page`, `meta.pageSize`, `meta.total`, `meta.hasNextPage` for pagination. Pages start at 1. Page size defaults to 50 and caps at 200.
+
+Report amount metrics such as `Spend` use USD for thresholds and sorting. Their displayed values use the store currency for one profile and USD for multiple profiles. `filters.budget` applies to the campaign's configured daily budget in each store's local currency. A threshold of 100 across US and JP stores means USD 100 for US campaigns and JPY 100 for JP campaigns.
+
+### Amazon Business placement
+
+Use `factEntity: "businessPlacement"` for one row per visible SP campaign, including zero bid adjustments and campaigns without activity in the period. Request `placement`, `bidAdjustment`, `campaignId`, `campaignName`, `biddingStrategy` and metrics such as `Spend` with `select`. Missing performance remains null. The default selection includes 12 metrics. Search matches campaign names. For example, `filters: {"siteRestrictions":{"in":["AMAZON_BUSINESS"]},"TotalPurchasesSameSKU":{">=":0}}` selects Amazon Business-only campaigns with the specified order threshold. Omit the site filter to query both targeting scopes.
+
+### Campaign audience
+
+Use `factEntity: "campaignAudience"`. Search matches the reported audience name.
 
 One row = **one audience segment from the report table, carrying that campaign's metrics,
 plus the campaign's current audience configuration**. Those are two different sources stitched
@@ -179,10 +192,7 @@ compare with the previous period"**. It does not answer:
 - **"Which audience is this campaign bound to?"** Read `entity: campaign`.
 - **"Which campaigns run audience targeting at all?"** Same - `audienceId != ""` there.
 
-**It is not AMC-only, despite the name.** A live query returned full performance for a
-campaign bound to the Amazon-built audience "High interest based on shopping history", so
-both audience types appear here. Where a tool description or spec calls this "AMC audience
-performance", the live behaviour is wider than that wording.
+The report covers custom AMC audiences and Amazon-built behavioural audiences.
 
 `audienceSegmentType` is **filterable here but not returned**, and the filter is weaker than
 it looks: downstream it becomes `segment_name LIKE 'AMC%'` (or `NOT LIKE`). **The two types
@@ -219,8 +229,7 @@ campaign-level `audienceId`**. So the name and the ID on a row are not guarantee
 the same audience. Quote the name for a per-row answer, and take the ID from
 `entity: campaign` when the ID is what matters.
 
-**This data comes from a different service than every other entity**, and the contract shows
-it. Five things are not like the rest of this tool:
+The following rules apply to the campaign audience list in `get_ads_report`.
 
 **1. Metric names are SINGULAR.** `Impression`, `Click`, `TotalSales`, `TotalPurchases`,
 `TotalUnitOrdered`, `PurchasesRate` — **not** the plural `Impressions` / `Clicks` used
@@ -240,9 +249,7 @@ The 27 metrics: `Impression`, `Click`, `CTR`, `Spend`, `CPC`, `TotalPurchases`, 
 all 27 in all three forms, **80+ fields per row**. Pass `metrics` unless you genuinely need
 everything — and see point 4 for dropping the comparison columns as well.
 
-**3. `groupBy` and `queryType` are rejected**, because the row granularity is fixed
-downstream. Narrow rows with `filters` instead. Only one `orderBy` rule is accepted, and
-`timeGranularity: "hourly"` is not available.
+**3. Omit `groupBy`, `queryType` and `timeGranularity`.** The report rejects all three because its row granularity is fixed. Narrow rows with `filters` and use at most one `orderBy` rule.
 
 **4. `select` works, but it means something else here.** Everywhere else it names grouping
 dimensions in `entity.field_` form. Here the granularity is fixed, so it is an **output field
@@ -257,15 +264,14 @@ without asking how it changed.
 Names are case-sensitive. Nothing is kept automatically — list `campaignId` / `audienceId`
 yourself when you need to identify the row. Unknown names are **ignored, not rejected**, and
 reported in `meta.hint`; a suspiciously narrow row means reading that hint. `rowCount`,
-`meta.total` and `hasNextPage` are unaffected, and both entry points behave identically.
+`meta.total` and `hasNextPage` are unaffected.
 
 **5. Paging is tighter**: `pageSize` defaults to **50** and caps at **200**, not 100/500 —
 those 80+ fields per row are why. Over the cap is an error, not a silent clamp. `meta.total`
 tells you whether paging is worth it. The cap is set for the worst case and **does not widen
 when you pass `select`**.
 
-**`search` works only here.** A case-insensitive fuzzy match on the audience name. Every other
-entity rejects the parameter — use `filters` with `like` there.
+In `get_ads_report`, `search` matches reported audience names for `campaignAudience` and campaign names for `businessPlacement`. For SQL performance queries, use the `get_ads_perf` text filters below.
 
 ### What it is not
 
@@ -285,17 +291,9 @@ entity rejects the parameter — use `filters` with `like` there.
   configuration, read `get_entity_metadata(entity='campaign')` — the config is merged into
   those rows automatically.
 
-⚠️ **On Sponsored Brands rows the same-SKU metrics are always `null`** —
-`TotalSalesSameSKU`, `TotalPurchasesSameSKU`, `TotalUnitOrderedSameSKU` and their `prev`
-forms. Amazon does not report that breakdown for SB. **Do not read `null` as zero**, and do
-not sum SP and SB same-SKU figures into one total.
+For Sponsored Brands rows, use the reported `TotalSalesSameSKU`, `TotalPurchasesSameSKU` and `TotalUnitOrderedSameSKU` values for each period. A reported `0` counts as zero. A `null` means the value is missing, including same-SKU sales when a single-store report lacks the local amount. Identify any missing coverage when giving a total.
 
-### `get_amc_audience_perf` is the old door to the same room
-
-A dedicated tool of that name exists and returns exactly this data through the same
-downstream. It marks itself **superseded**: use `get_ads_perf(factEntity='campaignAudience')`.
-Both accept `search` and `select`. If you see the old tool in a client's list, prefer this entity — and if
-a user asks why two tools look identical, that is the answer.
+For a single non-USD store, `TotalCostCPC`, `NspTotalSales` and `TotalCostVCPM` can lack a local amount in either period. The affected amount and its `gap` are `null` when the periods cannot be compared. Read `meta.hint` for the reason.
 
 ## Hourly / AMS Data
 
@@ -362,8 +360,8 @@ dates older than a week — and an empty result there is simply empty.
 - **Hourly rows arrive fast, but they are not final.** First data for an hour shows up roughly **~2 hours** after that hour ends (confirmed 2026-08) — far sooner than the daily table settles for the same day. Conversions keep being backfilled onto earlier hours after the row exists, so treat recent hours as **provisional rather than incomplete**: readable immediately, possibly revised upward later, and a trailing dip may be backfill-in-progress rather than a real decline. Re-pull before treating them as final.
   **What is *not* established: when an hour stops changing.** That window is undocumented. Conversions attach to the click hour for as long as the ad type's attribution window runs (7-14 days), so an hour can still move days later. Don't quote any single settling figure: the honest statement is "first data in about two hours, backfilled afterwards, final window unknown." If a decision depends on the numbers being final, say the window can't be confirmed.
 - **AI metrics don't exist at hourly granularity on either path.** On `factEntity: campaign` + `timeGranularity: hourly`, as on `keywordPlacement` below, there are no usable AI figures: all four come back as `null` (older server versions returned `0` for `AISpend` / `AISales`; the table is in [`references/platform-notes/empty-and-inflated-results.md`](references/platform-notes/empty-and-inflated-results.md)). Neither shape is a real zero. Real AI values are daily-only: for an AI-vs-manual split, query daily. The hourly campaign metric set is also a subset of the daily one (no DPV, video or impression share) - see `references/field-reference.md`.
-- **Request and response names differ everywhere, not just on `keywordPlacement`.** `select` takes the qualified form `entity.field_` (`asin.asin_`, `campaign.campaignName_`); the rows come back keyed by the **plain** name (`asin`, `campaignName`). This is normal, not a sign the example is wrong — but it does mean you cannot echo a `select` entry straight back as a response key, and a reader comparing a documented example against a live result will see two different spellings of the same field.
-- `keywordPlacement` uses an asymmetric field naming convention (bare names in the request, `_`-suffixed keys in the response) — see Field Naming Rules.
+- **Request and response names differ on every entity except `keywordPlacement`** (whose bare request names are already the response keys). `select` takes the qualified form `entity.field_` (`asin.asin_`, `campaign.campaignName_`); the rows come back keyed by the **plain** name (`asin`, `campaignName`). This is normal, not a sign the example is wrong — but it does mean you cannot echo a `select` entry straight back as a response key, and a reader comparing a documented example against a live result will see two different spellings of the same field.
+- `keywordPlacement` takes bare field names in the request (no entity prefix, no `_` suffix), and the response rows carry the same bare keys — see Field Naming Rules.
 
 **`keywordPlacement` supports a restricted metric set.** The underlying stream table only carries base SP hourly data, so:
 
@@ -397,7 +395,7 @@ For ASIN business analysis, additionally (asin entity only):
 ```json
 {
   "campaign.campaignState_": "enabled",
-  "campaign.campaignId_": [123, 456],
+  "campaign.campaignId_": ["123", "456"],
   "campaign.campaignName_": {"like": "%test%"},
   "Spend": {">": 100},
   "AND": [
@@ -415,14 +413,15 @@ Note the `ACOS` threshold above is `20`, not `0.2` — confirmed percentage metr
 
 Supported operators: `>`, `<`, `>=`, `<=`, `=`, `!=`, `in`, `like`, `ilike`, `isNull`, `isNotNull`
 
-`notin` is **not** accepted on this path - only `campaignAudience` supports it (see its
-`audienceSegmentType` note above). Sending it fails with `Unsupported filter operator: NOTIN.` (the
+**Amazon IDs in filters are decimal strings.** `campaignId_` / `adGroupId_` / `targetId_` / `keywordId_` / `portfolioId_` / `amazonAdId_` (with any prefix: `campaign.campaignId_`, `p.adGroupId_`) take strings under `=`, `!=`, `in` and the shorthand array, e.g. `{"p.adGroupId_": {"in": ["466887929194893"]}}` - Amazon IDs above 2^53 are rounded by some clients when sent as JSON numbers. No negative values, no leading zeros. `>`, `>=`, `<`, `<=` accept a string or a number up to 9007199254740991, so `{"portfolio.portfolioId_": {">": 0}}` is still valid. Any other filter value sent as a JSON number above 9007199254740991 is rejected; send it as a string. Returned rows carry these IDs as strings too (`campaignId`, `adGroupId`, `targetId`, `keywordId`, `portfolioId`, `amazonAdId`). `campaignAudience` rows keep the internal numeric `campaignId`.
+
+For SQL performance filters, sending `notin` fails with `Unsupported filter operator: NOTIN.` (the
 operator is echoed upper-cased), followed by the accepted set (`=`, `!=`, `>`, `>=`, `<`, `<=`,
 `in`, `like`, `ilike`, `isNull`, `isNotNull`). Operator names are case-insensitive on this tool
 (`in` / `IN`, `isNull` / `ISNULL`); that is not true of `get_entity_metadata`, whose operator keys
 are case-sensitive.
 
-**Text matching** (except `campaignAudience`):
+**Text matching in `get_ads_perf`**
 
 - Use `ilike` for case-insensitive matching of names, keyword text, and search terms. Use `like` when the user explicitly requests case-sensitive matching; capitalization alone does not imply that requirement.
 - Pass a single string pattern. Arrays, numbers, booleans, and null are invalid.
@@ -435,7 +434,7 @@ are case-sensitive.
 | Ends with `perun`, regardless of case | `{"ilike": "%perun"}` |
 | Contains exact-case `Perun` | `{"like": "%Perun%"}` |
 
-For `campaignAudience`, use its `search` parameter for case-insensitive audience-name matching as described above; do not send `ilike` filters.
+For the audience and Amazon Business placement lists, use `get_ads_report` with the `search` parameter described above.
 
 Nested example:
 ```json
@@ -463,7 +462,7 @@ Dimension-field filters run in `WHERE`; metric-field filters run in `HAVING`.
   "data": {
     "rows": [
       {
-        "campaign.campaignName_": "Brand-SP-Auto",
+        "campaignName": "Brand-SP-Auto",
         "date": "20240601",
         "Impressions": 12500,
         "Clicks": 320,
@@ -479,7 +478,7 @@ Dimension-field filters run in `WHERE`; metric-field filters run in `HAVING`.
     "page": 1,
     "pageSize": 100,
     "hasNextPage": false,
-    "effectiveProfileIds": [4404871489220462],
+    "effectiveProfileIds": ["4404871489220462"],
     "currency": "USD",
     "hint": "Limit conclusions to this query's scope. Missing fields are not zero, and empty results do not prove that no matching business data exists. Do not present partial or paginated results as complete. Distinguish returned facts from analytical inferences; state limitations or query further when evidence is insufficient."
   },
@@ -503,7 +502,7 @@ query-specific warning comes first, followed by the shared interpretation bounda
 | `meta.page` | int | Current page number |
 | `meta.pageSize` | int | Rows per page |
 | `meta.hasNextPage` | boolean | Whether more pages exist — loop `page` while true |
-| `meta.effectiveProfileIds` | array[long] | Profile IDs the query actually ran against — an echo of your request (unauthorized IDs fail the call outright rather than being dropped here). Verify it's the store the user meant |
+| `meta.effectiveProfileIds` | array[string] | Profile IDs the query actually ran against — an echo of your request (unauthorized IDs fail the call outright rather than being dropped here). Verify it's the store the user meant |
 | `meta.currency` | string | Currency of monetary metrics: the profile's local code for a single profile, `USD` for multiple |
 | `meta.hint` | string | Always present on success. Read all sentences: query-specific warnings, if any, precede the shared interpretation boundary |
 
@@ -573,6 +572,7 @@ returns nothing at all**: no hint, no status, no limitation code. You are the on
 - When `profileIds` has more than one entry, add `profile.profileId_`/`profile.profileName_` to `select` so rows can be attributed to a store
 - Only request metrics valid for the chosen `factEntity` — check the support matrix above
 - **Confirmed percentage metrics are pre-scaled ×100** — this includes `ACOS`, `CTR`, `CVR`, `AdsCVR`, `TACOS`, `UnitSessionPercentage`, and the explicit derived `*Rate` fields listed in Platform Notes. Don't re-scale; **append `%` when presenting** (`"TACOS": 17.61` is 17.61%); filters use the raw ×100 number with no `%`. Do not generalize this to an unlisted field solely from a `Rate`/`Percentage` suffix. `ROAS`/`CPC`/`CPA` are not percentages
+- **A row whose dimension fields are all null is still real spend.** Grouping by campaign, ad group or ASIN can return a row with every dimension field null but metrics filled. Show it as its own "unattributed" line, or say it is there; never drop it, or the total comes out short
 - On error, check `errorType` and handle per the guidance above rather than assuming the question is unanswerable
 
 ## Reference Docs

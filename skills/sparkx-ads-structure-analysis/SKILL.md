@@ -10,7 +10,7 @@ description: >-
   sparkx-weekly-ads-report / sparkx-monthly-ads-report / a lighter ad-hoc analysis skill), product-level diagnosis
   (use sparkx-product-diagnosis), or search-term diagnosis (use sparkx-search-term-diagnosis).
 metadata:
-  version: 1.2.0
+  version: 1.2.1
 ---
 
 # Ads Structure Analysis
@@ -132,7 +132,7 @@ Four habits that cost nothing:
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `profileIds` | array[long] | No | — | See "Resolving `profileIds`" below |
+| `profileIds` | array[string] | No | — | See "Resolving `profileIds`" below |
 | `breakdownBy` | enum | No | `campaignType` | `campaignType` \| `marketplace` \| `portfolio` \| `dayOfWeek` \| `hourOfDay` \| `campaignTier`. See "Breakdown Dimensions" for how each is actually queried — some require client-side derivation, not a native `groupBy` |
 | `dateStart` / `dateEnd` | string (`YYYY-MM-DD`) | No | Trailing 30 days ending yesterday | The analysis window. Must satisfy `get_ads_perf`'s 90-day span / 15-month lookback caps like any other call |
 | `focusMetrics` | array[string] | No | `["Spend", "Sales", "ACOS", "ROAS", "CPA"]` | Which metrics drive the share/efficiency comparison. `CPA` is included by default alongside `ACOS` — the product's own canonical "Campaign Type Analysis" board treats them as equally core, not `ACOS` alone. Must be valid for the entities involved — check `sparkx-query-ads-performance`'s Metrics × Entity Support Matrix |
@@ -281,7 +281,7 @@ Default: trailing 30 days ending yesterday (the current store-local day is still
 **a. Breakdown-level performance**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "{window start}",
   "dateEnd": "{window end}",

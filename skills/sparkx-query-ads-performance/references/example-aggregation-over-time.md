@@ -4,7 +4,7 @@ Weekly spend/sales/ACOS trend for June (within the 90-day single-call limit):
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",
@@ -19,23 +19,23 @@ Weekly spend/sales/ACOS trend for June (within the 90-day single-call limit):
 
 **Window 1 (90 days):**
 ```json
-{"dateStart": "2024-01-01", "dateEnd": "2024-03-30", "select": ["toStartOfMonth(parseDateTime32BestEffort(date)) as month"], "metrics": ["Spend", "Sales", "ACOS"], "factEntity": "campaign", "profileIds": [4404871489220462], "userContext": "Monthly trend for the year, window 1 of 5"}
+{"dateStart": "2024-01-01", "dateEnd": "2024-03-30", "select": ["toStartOfMonth(parseDateTime32BestEffort(date)) as month"], "metrics": ["Spend", "Sales", "ACOS"], "factEntity": "campaign", "profileIds": ["4404871489220462"], "userContext": "Monthly trend for the year, window 1 of 5"}
 ```
 **Window 2 (90 days):**
 ```json
-{"dateStart": "2024-03-31", "dateEnd": "2024-06-28", "select": ["toStartOfMonth(parseDateTime32BestEffort(date)) as month"], "metrics": ["Spend", "Sales", "ACOS"], "factEntity": "campaign", "profileIds": [4404871489220462], "userContext": "Monthly trend for the year, window 2 of 5"}
+{"dateStart": "2024-03-31", "dateEnd": "2024-06-28", "select": ["toStartOfMonth(parseDateTime32BestEffort(date)) as month"], "metrics": ["Spend", "Sales", "ACOS"], "factEntity": "campaign", "profileIds": ["4404871489220462"], "userContext": "Monthly trend for the year, window 2 of 5"}
 ```
 **Window 3 (90 days):**
 ```json
-{"dateStart": "2024-06-29", "dateEnd": "2024-09-26", "select": ["toStartOfMonth(parseDateTime32BestEffort(date)) as month"], "metrics": ["Spend", "Sales", "ACOS"], "factEntity": "campaign", "profileIds": [4404871489220462], "userContext": "Monthly trend for the year, window 3 of 5"}
+{"dateStart": "2024-06-29", "dateEnd": "2024-09-26", "select": ["toStartOfMonth(parseDateTime32BestEffort(date)) as month"], "metrics": ["Spend", "Sales", "ACOS"], "factEntity": "campaign", "profileIds": ["4404871489220462"], "userContext": "Monthly trend for the year, window 3 of 5"}
 ```
 **Window 4 (90 days):**
 ```json
-{"dateStart": "2024-09-27", "dateEnd": "2024-12-25", "select": ["toStartOfMonth(parseDateTime32BestEffort(date)) as month"], "metrics": ["Spend", "Sales", "ACOS"], "factEntity": "campaign", "profileIds": [4404871489220462], "userContext": "Monthly trend for the year, window 4 of 5"}
+{"dateStart": "2024-09-27", "dateEnd": "2024-12-25", "select": ["toStartOfMonth(parseDateTime32BestEffort(date)) as month"], "metrics": ["Spend", "Sales", "ACOS"], "factEntity": "campaign", "profileIds": ["4404871489220462"], "userContext": "Monthly trend for the year, window 4 of 5"}
 ```
 **Window 5 (6 days — the remainder):**
 ```json
-{"dateStart": "2024-12-26", "dateEnd": "2024-12-31", "select": ["toStartOfMonth(parseDateTime32BestEffort(date)) as month"], "metrics": ["Spend", "Sales", "ACOS"], "factEntity": "campaign", "profileIds": [4404871489220462], "userContext": "Monthly trend for the year, window 5 of 5"}
+{"dateStart": "2024-12-26", "dateEnd": "2024-12-31", "select": ["toStartOfMonth(parseDateTime32BestEffort(date)) as month"], "metrics": ["Spend", "Sales", "ACOS"], "factEntity": "campaign", "profileIds": ["4404871489220462"], "userContext": "Monthly trend for the year, window 5 of 5"}
 ```
 
 Each window starts the day immediately after the previous window's end (no gap, no overlap) and is ≤90 days: 90 + 90 + 90 + 90 + 6 = 366, matching the full leap year exactly. For a non-leap 365-day year, the same method applies — the last window is just 5 days instead of 6.

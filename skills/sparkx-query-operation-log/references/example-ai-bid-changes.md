@@ -4,7 +4,7 @@
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "dateStart": "2026-07-13",
   "dateEnd": "2026-07-19",
   "changeBy": {"operator": "IN", "values": ["ai"]},
@@ -18,7 +18,7 @@
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "dateStart": "2026-07-13",
   "dateEnd": "2026-07-19",
   "changeBy": {"operator": "IN", "values": ["ai"]},

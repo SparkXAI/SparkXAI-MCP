@@ -5,28 +5,35 @@ Part of the shared platform notes. Index: [../platform-notes.md](../platform-not
 
 ## Auth Flow
 
-All 3 tools authenticate via Bearer Token, handled by a shared pipeline (pre-ratelimit → auth → business ratelimit → error mapping). Each tool method itself only does param validation + business logic.
+These read tools authenticate via Bearer Token, handled by a shared pipeline (pre-ratelimit → auth → business ratelimit → error mapping). Each tool method itself only does param validation + business logic.
 
 **The connector supplies the credentials.** Never set `Authorization` / Bearer / `MCP-Context` headers yourself, and never call the server through a client you wrote: a hand-built call is unauthorized even when it returns data. If the tools are not in your tool list at all, follow the "If the SparkX AI MCP tools are not in your tool list" section at the top of your SKILL.md.
 
-**Before calling any of the 3 read tools, you must first call `get_user_authorized_context`** to obtain the current token's authorized `profileIds`, `tenantId`, `userId`.
+**Before calling any of the read tools, you must first call `get_user_authorized_context`** to obtain the current token's authorized `profileIds`, `tenantId`, `userId`.
 
-`get_user_authorized_context` response:
+`get_user_authorized_context` response (everything sits under `data`; `capabilities` and `intentRoutes` are shortened here, see below):
 ```json
 {
   "isError": false,
   "toolName": "get_user_authorized_context",
-  "userId": "12345",
-  "tenantId": "2064",
-  "profiles": [
-    {"profileId": 4404871489220462, "profileName": "Star-Store-US", "countryCode": "US"},
-    {"profileId": 9283746501928374, "profileName": "Star-Store-JP", "countryCode": "JP"}
-  ]
+  "data": {
+    "userId": 12345,
+    "username": "jane.doe",
+    "tenantId": 2064,
+    "profiles": [
+      {"profileId": "4404871489220462", "countryCode": "US", "currencyCode": "USD", "profileName": "Star-Store-US", "timezone": "America/Los_Angeles", "storeType": "seller"},
+      {"profileId": "9283746501928374", "countryCode": "JP", "currencyCode": "JPY", "profileName": "Star-Store-JP", "timezone": "Asia/Tokyo", "storeType": "seller"}
+    ],
+    "capabilities": [{"tool": "get_ads_perf", "purpose": "..."}],
+    "intentRoutes": [{"intent": "...", "tool": "get_ads_perf", "arguments": {}, "note": "..."}]
+  }
 }
 ```
 
+`userId` and `tenantId` are JSON numbers; every `profileId` is a decimal string - pass it on unchanged.
+
 How to use this:
-- `profiles[].profileId` → the `profileIds` param for all 3 tools
+- `profiles[].profileId` → the `profileIds` param for all read tools
 - `profiles[].countryCode` → resolve "US store" style user references to a profileId
 - `profiles[].profileName` → resolve store-name references
 - **User didn't specify a store** → default to passing **all** authorized `profileIds` (cross-store aggregate; monetary metrics come back in USD — see [currency-and-ratios.md](currency-and-ratios.md)). Report skills (weekly / monthly report, structure analysis, product diagnosis) replace this default with the store rule in their own SKILL.md
@@ -52,7 +59,7 @@ Each tool requires a specific OAuth scope on the token. If a call fails with an 
 
 | Tool | Required scope |
 |---|---|
-| `get_ads_perf` | `amazon_sa_performance_data:read` |
+| `get_ads_perf`, `get_ads_report` | `amazon_sa_performance_data:read` |
 | `get_entity_metadata` | `amazon_sa_ads_configuration:read` |
 | `get_operation_log` | `amazon_sa_ads_logs:read` |
 | `get_market_search_perf` | `sqp:read` (menu permission `MCP_tool_SQP_ABA`) |
@@ -68,9 +75,9 @@ then carry on; do not retry, and do not leave those sections blank.
 
 **All 3 tools require every requested `profileId` to be authorized. There is no silent intersection — one unauthorized ID fails the entire request.**
 
-- every value in `profileIds` must appear in `get_user_authorized_context`'s `profiles[]`, and must be a positive integer
+- every value in `profileIds` must appear in `get_user_authorized_context`'s `profiles[]`, and must be sent as a **decimal string** (`"4404871489220462"`, copied from `profiles[].profileId`). A JSON number is rejected: IDs above 2^53 are rounded by some clients when sent as numbers
 - if any requested ID is outside the authorized set, the call fails with `isError:true`, `errorType: invalid_params`, message `Requested profileIds contain unauthorized values` — **no partial results, no empty success**
-- non-positive or non-numeric values fail with `Parameter 'profileIds' must contain only positive integers`
+- a value that is not a positive decimal string (negative, leading zeros, non-digits, a JSON number) fails with `invalid_params`
 - `effectiveProfileIds` in the response echoes back the scope that was actually queried; since the request now fails outright on any mismatch, treat this field as a confirmation echo rather than a "did anything get dropped?" check
 
 Practical consequences:

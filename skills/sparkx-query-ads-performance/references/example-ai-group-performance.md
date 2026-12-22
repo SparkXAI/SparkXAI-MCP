@@ -5,7 +5,7 @@
 **Per-campaign rows, labeled by AI group:**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",
@@ -19,7 +19,7 @@
 **True per-AI-group rollup (campaigns summed together):**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",

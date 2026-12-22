@@ -42,7 +42,7 @@ Required: `campaignName`, `tactic`, `budget`, `budgetType`, `startDate`, a non-e
   `reach` -> `vcpm`, `clicks` / `conversions` -> `cpc`. **Omit it** and the tool derives it,
   matching the web console, which has no `costType` control. It is only needed when the ad
   groups of one campaign disagree - which is itself usually a mistake worth questioning.
-- `portfolioId` is optional, must be a **positive Amazon** portfolio id belonging to the
+- `portfolioId` is optional, must be a **positive Amazon** portfolio id **as a string** belonging to the
   profile (`amazonPortfolioId` from `get_entity_metadata(entity='portfolio')`), and is verified
   before anything is created. Omit it for no portfolio: `0` and negatives are rejected.
 - `campaignName` max 128, `adGroupName` max 255. Neither may contain `!` `%` `#` `<` `>`,

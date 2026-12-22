@@ -7,7 +7,7 @@ One of the most common real questions: "how did this week compare to last week" 
 **Period A (this week):**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-07-06",
   "dateEnd": "2026-07-12",
@@ -21,7 +21,7 @@ One of the most common real questions: "how did this week compare to last week" 
 **Period B (last week) — SAME length, SAME granularity, SAME filters as Period A:**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-06-29",
   "dateEnd": "2026-07-05",

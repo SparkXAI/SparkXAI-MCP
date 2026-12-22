@@ -9,7 +9,7 @@ rejected with the list of the ones that entity accepts.
 | Where | A value of 0.25 means | A value of 25 means |
 |---|---|---|
 | **Ratios on the five delivery levels** (advertiser, aiGroup, order, lineItem, creative) - `ctr` and the other rate metrics | 0.25% | 25% |
-| **`product` report shares** - `shareTotalPurchases`, `sharePurchases`, `shareProductSales` | **25%** | 2500%, so you have misread something |
+| **`product` report** - every share and ratio (`shareTotalPurchases`, `sharePurchases`, `shareProductSales` and the rest), and metric conditions on them in `filters` | **25%** | 2500%, so you have misread something |
 | **`audienceSegment` and inventory shares** (`supplySource` / `placement` / `deal`) | 0.25% | **25%** |
 
 So the same word "share" is read three ways depending on which report produced the row. Never infer

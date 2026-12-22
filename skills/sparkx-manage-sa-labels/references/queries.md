@@ -51,7 +51,7 @@ generated - build each next page yourself. An empty page and the reported match 
 omits the total or contradicts an earlier one, say so rather than reconciling it silently.
 
 ```json
-{"action":"search","profileIds":[900001],"filters":{"name":"launch","labelPermissionTypes":["PUBLIC_READ"]},"page":1,"pageSize":25}
+{"action":"search","profileIds":["900001"],"filters":{"name":"launch","labelPermissionTypes":["PUBLIC_READ"]},"page":1,"pageSize":25}
 ```
 
 ID-based queries need a readable label **and** at least one selected authorized shop associated
@@ -66,7 +66,7 @@ with that label.
 | `labelIds` | 1-20 ids and one `resourceType`. `action=items` (default) for rows, `action=count` for counts | Items page 1 / 20 rows by default, up to 200 per page. For `count`, omit pagination; a label with none is reported as zero |
 | `asins` | 1-200 ASINs | the visible labels on each ASIN |
 | `keywords` | 1-200 exact keyword texts, original case and whitespace preserved | the visible labels on each keyword text |
-| `campaigns` | 1-200 objects: `resourceKey` = internal campaign id string, `dataSource` = `sponsoredProducts` / `sponsoredBrands` / `sponsoredDisplay`, `campaignProfileId` = authorized shop id | the visible labels on each campaign |
+| `campaigns` | 1-200 objects: `resourceKey` = internal campaign id string, `dataSource` = `sponsoredProducts` / `sponsoredBrands` / `sponsoredDisplay`, `campaignProfileId` = authorized shop id as a **decimal string** (`"900001"`; a JSON number or a leading zero is rejected) | the visible labels on each campaign |
 
 For the `asins` / `keywords` / `campaigns` directions pass only `profileIds` and
 `associationQueryTarget` - omit `action` and `resourceType`.
@@ -87,7 +87,7 @@ it is not proof the resource is unlabelled for everyone.
 either, and the field is omitted when empty.
 
 ```json
-{"profileIds":[900001],"associationQueryTarget":{"campaigns":[{"resourceKey":"10501","dataSource":"sponsoredProducts","campaignProfileId":900001}]}}
+{"profileIds":["900001"],"associationQueryTarget":{"campaigns":[{"resourceKey":"10501","dataSource":"sponsoredProducts","campaignProfileId":"900001"}]}}
 ```
 
 ## Association record ids

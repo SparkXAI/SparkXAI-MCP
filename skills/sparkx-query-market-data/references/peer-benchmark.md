@@ -28,7 +28,7 @@ retry.
 
 | Parameter | Rule |
 |---|---|
-| `profileId` | Prefer one authorized positive 64-bit JSON integer, e.g. `123`. Arrays such as `[123]` and `[123,123]` are accepted after deduplication. Empty arrays, distinct IDs, strings and objects are rejected. |
+| `profileId` | Prefer one authorized positive decimal string, e.g. `"123"`. Arrays such as `["123"]` and `["123","123"]` are accepted after deduplication. Empty arrays, distinct IDs, JSON numbers and objects are rejected. |
 | `userContext` | Original user request and reason for the query, 1–100 characters |
 | `dateStart` / `dateEnd` | At most 90 days; expanded to covering periods |
 | `timeUnit` | `WEEK` (default, Sunday-Saturday) or `MONTH`. **Coverage differs between the two** - see "An empty result is not 'no peers'" below |
@@ -43,7 +43,7 @@ retry.
 For example, replace `123` with an ID returned by `get_user_authorized_context`:
 
 ```json
-{"profileId":123,"dateStart":"2026-11-15","dateEnd":"2026-11-21","metrics":["roas","acos"],"page":1,"pageSize":1000,"userContext":"Compare weekly brand ROAS and ACOS with peers"}
+{"profileId":"123","dateStart":"2026-11-15","dateEnd":"2026-11-21","metrics":["roas","acos"],"page":1,"pageSize":1000,"userContext":"Compare weekly brand ROAS and ACOS with peers"}
 ```
 
 Read `data.rows` on each page. While `meta.hasNextPage` is true, repeat the request with only
@@ -53,10 +53,10 @@ across pages, deduplicate the returned `browseCategoryId` values.
 
 The response usually builds that follow-up for you: when `hasNextPage` is true and the response
 carries a `meta.page`, `meta.actions` holds a `{"rel": "next", ...}` entry whose `arguments` are
-your own call with `page` incremented - submit them as they are. **It only appears if you passed
-`page` yourself**, so the example above does (`"page": 1`). `get_market_search_perf` never
-produces one: it does not paginate, it truncates, so keep checking `meta.truncated` there and
-narrow the request instead.
+your own call with `page` incremented - submit them as they are. An omitted `page` counts as 1,
+so the action is there whether or not you passed it. `get_market_search_perf` builds no such
+action and pages differently - `limit` / `offset`, with `data.hasNextPage` and `data.nextOffset`;
+follow "Paging" in `sqp-aba.md` there, and do not mix the parameters up.
 
 ## An empty result is not "no peers"
 

@@ -65,6 +65,15 @@ back to the user, since a rename is otherwise invisible in later queries.
 whose AI is off leaves **no log row**, so "who renamed this group" is unanswerable for those
 groups - say so rather than reporting that nobody did.
 
+## Settings changes need AI already on
+
+For an SD group whose AI is off or cancelled, ai-center skips every settings field (`acos`,
+`optimizeType`, budget fields, `targetHarvestStatus`, `aiPersonality`,
+`budgetRedistributeStatus`, ...) - **even when `status: 1` is in the same request** - and the
+call fails with `No SD AI group was updated`. Turn AI on in its own call first
+(`operation: "STATUS"`, `status: 1`), read it back, then send the settings change. Resending
+the combined request fails the same way every time.
+
 ## Type fields decide which value field is valid - never mix
 
 `acosType` / `roasType` / `budgetType` are "mode" selectors. The mode dictates exactly
@@ -95,8 +104,9 @@ guard this (MCP bypass) - you must.
 
 ## Other coupled fields
 
-- **Dynamic budget** (`budgetDynamicStatus=1`) -> also `numType` (`1`=percentage,
-  `2`=fixed) and `num` (the value).
+- **Dynamic budget is not supported on SD.** `budgetDynamicStatus` may only be omitted or `0`;
+  any other value, and any `numType` / `num`, is rejected on every path (ordinary edit,
+  template, batch). `DYNAMIC_BUDGET` is an SP/SB-only batch operation.
 - A target ACOS/ROAS value must respect the **x100 scale** (25% -> `25`).
 
 ## Other editable fields
@@ -112,16 +122,18 @@ guard this (MCP bypass) - you must.
 | `campaignNameRecoveryType` | when turning the label off: `1`=keep current name, `2`=restore original name |
 | `remark` | free text, max 200 chars |
 
-## Example - Legacy multi-group edit: adjust ACOS by +10% and turn AI on
+## Example - turn AI on, then adjust ACOS by +10%
+
+Step 1, its own call:
 
 ```json
-{
-  "profileId": 3721212165742,
-  "ids": [826117, 826120],
-  "acosType": 3,
-  "acosRatio": 10,
-  "status": 1
-}
+{ "profileId": "3721212165742", "ids": [826117, 826120], "operation": "STATUS", "status": 1 }
+```
+
+Read both groups back and confirm AI is on. Step 2:
+
+```json
+{ "profileId": "3721212165742", "ids": [826117, 826120], "acosType": 3, "acosRatio": 10 }
 ```
 
 Then verify each id via `get_entity_metadata(profileIds=[...], entity='aiGroup', ...)`.

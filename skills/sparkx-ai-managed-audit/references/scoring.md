@@ -126,7 +126,7 @@ the group's `lastOnDays`. Work down this order and record which tier was used:
 | 1 | `campaign.campaignAiFirstOnDate_` as a `get_ads_perf` **dimension** | Arrives with the metrics; no extra call |
 | 2 | `campaign.campaignAiFirstOnDate` from `get_entity_metadata` | Same value, but documented as a placeholder — **never filter on it** |
 | 3 | `get_operation_log`, `aiGroup` entity | Costs a call and has a lookback ceiling |
-| 4 | `aiGroup.statusOnDate` (group first-on, group level) | Wrong for campaigns added after the group was turned on — **must be disclosed** |
+| 4 | Group first-on date: `aiGroup.aiGroupStatusOnDate_` (`get_ads_perf`) / `aiGroup.statusOnDate` (`get_entity_metadata`), group level | Wrong for campaigns added after the group was turned on — **must be disclosed** |
 
 **Tier 1 is the default and is free.** `campaign.campaignAiFirstOnDate_` is a selectable dimension on
 `get_ads_perf`, alongside `campaignAiLastOnDate_`, `campaignAiLastOffDate_` and
@@ -196,11 +196,13 @@ truncate after 9-11 days on a busy account, and the window reaches back at most 
 So tier 3 yields a group date or nothing, and **nothing means carry on to tier 4**, not stop:
 the log and the group's own configuration are two independent sources for the same group-level
 date, and the configuration one needs no query budget at all. The order is: log date if the log
-gave one, else `aiGroup.statusOnDate`, else the row is excluded with
+gave one, else the group first-on date (`aiGroup.aiGroupStatusOnDate_` on `get_ads_perf`,
+`aiGroup.statusOnDate` on `get_entity_metadata`), else the row is excluded with
 "AI开启时长不可得，无法判断". Only after **both** have failed is exclusion the answer, and at no
 point does an empty log result mean the campaign qualifies.
 
-**Tier 4 — group level, disclosed.** Use `aiGroup.statusOnDate`, which is the **group's first AI
+**Tier 4 — group level, disclosed.** Use the group first-on date (`aiGroup.aiGroupStatusOnDate_` as a
+`get_ads_perf` dimension, `aiGroup.statusOnDate` from `get_entity_metadata`), which is the **group's first AI
 turn-on** (`lastStatusOnDate` is the most recent turn-on and `lastStatusOffDate` the most recent
 turn-off — three different dates, do not substitute one for another). Since B3 is about *first*
 turn-on, `statusOnDate` is the right group-level analogue; `lastOnDays` answers a different question.

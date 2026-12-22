@@ -4,7 +4,7 @@ Overall spend/sales/ROAS with no grouping — omit `select` entirely for a singl
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",

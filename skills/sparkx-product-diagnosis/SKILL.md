@@ -13,7 +13,7 @@ description: >-
   sparkx-weekly-ads-report / sparkx-monthly-ads-report), or an SQP audit of share and conversion
   against the market (use sparkx-sqp-insight).
 metadata:
-  version: 1.3.0
+  version: 1.3.1
 ---
 
 # Product Diagnosis
@@ -135,7 +135,7 @@ Four habits that cost nothing:
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `profileIds` | array[long] | No | — | See "Resolving `profileIds`" below |
+| `profileIds` | array[string] | No | — | See "Resolving `profileIds`" below |
 | `granularity` | enum | No | `asin` | `asin` (child ASIN) \| `parentAsin` \| `variant` (siblings under one parent — requires `parentAsin` or a specific ASIN to anchor on, see "Granularity" below) |
 | `scope` | enum | No | `topN` | `topN` \| `all` \| `specifiedAsins` \| `underperformingOnly` |
 | `topN` | int | No | 20 | Only used when `scope=topN` |

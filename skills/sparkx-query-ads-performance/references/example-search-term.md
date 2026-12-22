@@ -4,14 +4,14 @@
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "searchTerm",
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",
   "metrics": ["Spend", "Sales", "Conversions", "CTR"],
   "select": ["query_", "matchType_", "campaign.campaignName_"],
   "queryType": "keyword",
-  "filters": {"campaign.campaignId_": 298539385213868},
+  "filters": {"campaign.campaignId_": "298539385213868"},
   "orderBy": [{"field": "Spend", "direction": "DESC"}],
   "userContext": "Search term report for a specific campaign, sorted by spend"
 }
@@ -29,7 +29,7 @@ There is no `queryType: "auto"` for this entity. To see the search terms Amazon'
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "searchTerm",
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",

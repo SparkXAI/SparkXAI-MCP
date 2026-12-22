@@ -6,7 +6,7 @@ description: >-
   range, and who changed what. One advertiser per call. DSP orders and line items are not
   Sponsored Ads campaigns and ad groups, and DSP reads need their own permission.
 metadata:
-  version: 1.0.0
+  version: 1.0.1
 ---
 
 # Query Amazon DSP
@@ -168,17 +168,29 @@ a second tool:
 | An order's or line item's own performance, from its Amazon id | `get_dsp_perf` alone | it filters on Amazon ids |
 | Supply sources under a line item, from the line item's Amazon `adGroupId` | `get_dsp_perf` alone | `supplySource` takes the Amazon `adGroupIds` directly |
 | Products, audiences or placements under an order or line item, or supply sources under an order, when you have only Amazon ids | `get_dsp_entity_metadata` + `get_dsp_perf` | these reports filter on local ids (above), so the Amazon ids have to be looked up first |
-| The change history of an order or line item, from its Amazon id | `get_dsp_entity_metadata` + `get_dsp_operation_log` | the log filters on local ids |
+| The change history of an order or line item, from its Amazon id | `get_dsp_operation_log` alone | `query.resourceSearchText` takes the complete Amazon id, with `resourceTypes` set to the object's type and `amazonResourceId` kept in `select`; after the last page keep only the rows whose `amazonResourceId` equals it. Its line items and creatives as well need the local-id filters, so `get_dsp_entity_metadata` too |
 | Changes on a local-time day ("yesterday") when the advertiser's time zone is not known | `get_dsp_entity_metadata` + `get_dsp_operation_log` | the time zone comes from the advertiser's metadata |
 
 - **What the task needs is already in hand** - the local ids, or a time zone the user named: use the
   tools you have and do not call the missing one.
-- **`get_dsp_entity_metadata` is missing**: ask the user for the local ids or the advertiser's time
-  zone. Never guess either - never put an Amazon id where a local id goes, and never assume UTC or
-  your own zone.
+- **`get_dsp_entity_metadata` is missing**: for change history from an Amazon id, search the log
+  with `query.resourceSearchText` set to the complete id and keep the rows whose
+  `amazonResourceId` equals it. For anything else that needs local ids, and for the advertiser's
+  time zone, ask the user. Never guess either - never put an Amazon id where a local id goes, and
+  never assume UTC or your own zone.
 - **Do the part the available tools can answer**, and name the part that could not be done and the
   one scope that would unlock it (see the scope table above).
 - **Ask only for the scope the blocked part needs** - never tell the user to grant all three.
+
+## Apply the user's own rule yourself
+
+When the user defines a group by their own rule (names containing certain words, a business
+category), do not swap in a filter parameter that only looks equivalent - it can cover a different
+set: `inventoryTypes` on `supplySource` does not return sources whose `inventoryType` is null. Pull
+every page of candidates without that parameter and classify them yourself.
+
+Where a parameter means exactly what the user asked (an id list, a spend floor as a metric
+condition), let the server filter.
 
 ## Money and scale
 

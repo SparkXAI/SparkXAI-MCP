@@ -13,7 +13,7 @@ For a sampled search-term list, the documented `get_ads_perf` request is:
 
 ```json
 {
-  "profileIds": [123],
+  "profileIds": ["123"],
   "factEntity": "searchTerm",
   "dateStart": "2026-11-01",
   "dateEnd": "2026-11-14",

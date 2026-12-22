@@ -9,7 +9,7 @@ Use the same two-call procedure as the Period-over-Period example: identical len
 **This week:**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-07-06",
   "dateEnd": "2026-07-12",
@@ -23,7 +23,7 @@ Use the same two-call procedure as the Period-over-Period example: identical len
 **Last week — same shape:**
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "campaign",
   "dateStart": "2026-06-29",
   "dateEnd": "2026-07-05",
@@ -47,10 +47,10 @@ For the campaign(s) identified in Step 1, query the operation log over the **sam
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "dateStart": "2026-07-06",
   "dateEnd": "2026-07-12",
-  "resourceIds": [{"idEntity": "campaign", "ids": [298539385213868]}],
+  "resourceIds": [{"idEntity": "campaign", "ids": ["298539385213868"]}],
   "pageSize": 200,
   "userContext": "What changed on this campaign during the week its ACOS increased"
 }
@@ -64,9 +64,9 @@ Look at `operationType`/`changeField`/`previousValue`/`newValue`/`changedBy` for
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "entity": "campaign",
-  "filters": {"campaignId": {"in": [298539385213868]}},
+  "filters": {"amazonCampaignId": {"in": ["298539385213868"]}},
   "userContext": "Current config of the campaign under investigation"
 }
 ```

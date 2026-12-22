@@ -4,7 +4,7 @@ Find enabled keyword targets with the lowest ACOS (spend above a floor, to avoid
 
 ```json
 {
-  "profileIds": [4404871489220462],
+  "profileIds": ["4404871489220462"],
   "factEntity": "target",
   "dateStart": "2026-06-01",
   "dateEnd": "2026-06-30",

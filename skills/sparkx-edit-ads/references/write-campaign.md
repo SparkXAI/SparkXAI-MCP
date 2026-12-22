@@ -21,7 +21,7 @@ With the flag true or omitted, all existing audience fields remain required. Mis
 or 0% alone never disable adjustment. Re-enabling requires specifying the audience and
 percentage again. SP/SB, same-profile/type and campaign-state constraints still apply.
 
-### `audienceSegmentType` - the field the read side will not give you
+### `audienceSegmentType` - the field the read side may leave empty
 
 Two values, matching the two radio buttons under 选择受众类型 / Select audience type:
 
@@ -36,34 +36,44 @@ reading which one an already-bound campaign is using.** `entity: campaign` does 
 live check against a bound campaign returned it empty. Treat empty or any other value as unknown
 and confirm the pool as described below.
 
-**Sending the wrong one fails silently.** The two values address separate audience pools. An
-`audienceId` from one pool submitted with the other is accepted by this tool, accepted
-downstream, stored, and reported back as success - and then **never applies on Amazon**. There
-is no error to react to and nothing in the response to notice, so there is no room to guess
-now and correct later.
+**Sending the wrong one is rejected with an error.** The two values address separate audience
+pools. Before the preview and again before submission, the server looks up the pool for each
+item's `profileId` + `campaignType` + `audienceSegmentType`; if that pool is empty or does not
+contain the `audienceId`, the **whole batch** is rejected and nothing is written. The error says
+the pair was not found - it does not tell you which pool the audience belongs to, so settle
+the type as below instead of guessing.
 
-**Asking the user is the reliable answer.** The console shows the two options as radio
-buttons, so it is a question they can answer at a glance, and no read path is known to settle
-it authoritatively:
+**Settle it from the reads first, and ask the user when they do not settle it.** The console
+shows the two options as radio buttons, so it is a question they can answer at a glance. What
+each read can and cannot tell you:
 
-- On `get_ads_perf(factEntity='campaignAudience')` the same-named filter is **a name prefix
+- On `get_ads_report(factEntity='campaignAudience')` the same-named filter is **a name prefix
   downstream** (`segment_name LIKE 'AMC%'`), so it classifies by naming convention and
   misreads any audience whose name does not follow it. Do not use it to decide the type.
-- `get_entity_metadata(entity='amcAudience')` lists each pool separately, so finding the
-  `audienceId` under one value is **evidence**, and the pools do not overlap. Use it to form
-  an expectation - but it lists what is bindable now, so an audience that is bound yet no
-  longer offered simply will not appear, which is not proof of the other type.
+- `get_entity_metadata(entity='amcAudience')` lists each pool separately, and the pools do not
+  overlap. It is the same per-pool list the server validates against, so take the
+  (`audienceId`, `audienceSegmentType`) pair from it - a pair it does not return is rejected.
+  It lists what is bindable now, so an audience that is bound yet no longer offered will not
+  appear under either value; that is not proof of the other type.
 
-So: check `amcAudience` for each of the two values if you want a starting point, and **confirm
-with the user before writing** whenever it did not appear under exactly one of them. Do not
-fall back to `SPONSORED_ADS_AMC` because it is the metadata filter's default - that default
-belongs to the query, not to this campaign, and a wrong value here fails silently.
+So, per campaign:
+
+| What the reads show | What to do |
+|---|---|
+| `entity: campaign` returns a non-empty type | Use it, and check the `audienceId` appears in `amcAudience` under that type |
+| Type empty; the `audienceId` appears in `amcAudience` under exactly one value | Use that value |
+| The `audienceId` appears under neither value | Stop: it is not bindable now. Tell the user and have them choose another audience - confirming a type does not get past the server check |
+| The type cannot be settled to one value any other way | Ask the user, then check that type in `amcAudience` before writing |
+
+Do not fall back to
+`SPONSORED_ADS_AMC` because it is the metadata filter's default - that default belongs to the
+query, not to this campaign.
 
 **A resolved `audienceName` proves nothing about the type.** Amazon-built audiences resolve
 their names too. Do not infer the segment type from the presence of any enriched field.
 
 Query campaign metadata for current binding and amcAudience for selectable IDs/types.
-Never guess an ID or audience pool. The server checks the exact audience ID against the requested profile, campaign type and pool before preview and again before submission. Missing matches or unavailable lookups block the whole batch; explicitly disabling adjustment skips the lookup. The first call returns a preview, not a write result.
+Never guess an ID or audience pool. Missing matches block the whole batch as described above; a failed lookup also blocks it (retry once). Explicitly disabling adjustment skips the lookup. The first call returns a preview, not a write result.
 Review the target campaigns, audience IDs/types and new percentages with the user;
 then resend identical parameters with the returned `request.confirmToken`.
 The preview contains requested target values, not queried current values or audience names.

@@ -13,7 +13,7 @@ description: >-
   It is not for editing existing objects (use sparkx-edit-ads), for AI managed groups (use sparkx-create-ai-group), or
   for reading data (use sparkx-query-ads-performance / sparkx-query-entity-metadata).
 metadata:
-  version: 1.2.2
+  version: 1.2.3
 ---
 
 # Create campaigns, ad groups and portfolios
@@ -100,7 +100,16 @@ rest".
    Seller profile**. Do not invent SKUs; see "Seller vs Vendor" below.
    **An ASIN that returns nothing may be a parent** - see "A parent ASIN cannot be advertised"
    below before telling the user it doesn't exist.
-3. If the user asked for keyword or product-target suggestions, the suggestion entities live
+   Keep only rows this profile returns, and drop every row whose eligibility for the ad
+   type you are creating is `INELIGIBLE` (`asinSpEligibilityStatus` for SP/SB,
+   `asinSdEligibilityStatus` for SD). Tell the user which ASINs were dropped and why. One
+   ineligible or foreign ASIN rejects the whole call.
+3. **Start date = the shop's today or later.** Take that profile's `timezone` from
+   `get_user_authorized_context`, work out today's date there, and send it as `yyyyMMdd`.
+   Never take a date from memory, an earlier conversation or an example. If the call is
+   rejected with `startDate must not be earlier than the shop's current date (<date> in
+   <timezone>)`, use the date from that message.
+4. If the user asked for keyword or product-target suggestions, the suggestion entities live
    in `sparkx-query-entity-metadata`. All of them need exactly one `profileId`, but **their
    mandatory filters differ - they are not interchangeable**:
 
@@ -110,7 +119,7 @@ rest".
    | `suggestedBid` | `filters.asin`, plus one of two mutually exclusive modes |
    | `amcAudience` | **`filters.campaignType`** (`sponsoredProducts` / `sponsoredBrands` / `sponsoredDisplay`). It takes **no `asin`**. What you do with the result differs by type - see below |
 
-4. **For new campaign creation, picking an audience is its own step, not part of the
+5. **For new campaign creation, picking an audience is its own step, not part of the
    suggestion sweep.** `create_sp_ad_group` has no audience fields.
 
    **An AMC audience is wired in completely differently on SP/SB and on SD** - the same
@@ -135,7 +144,7 @@ rest".
    **make two separate calls - one with `SPONSORED_ADS_AMC`, one with `BEHAVIOR_DYNAMIC` -
    and merge the two results into one list for them to choose from**, saying which pool each
    came from. Never let the default pick the audience.
-5. Decide the targeting type **before** writing anything - the campaign's and the ad group's
+6. Decide the targeting type **before** writing anything - the campaign's and the ad group's
    together. They decide which child lists are legal, and sending the wrong ones fails the
    batch.
 
@@ -188,13 +197,15 @@ auto-targeting bid is exempt. `create_sp_ad_group` checks `defaultBid` against t
 campaign budget when that budget can be read; do not claim that its child bids received the
 same budget-cap check.
 
-**6. On `create_sp_sb_campaign`, `siteRestrictions` makes several other fields illegal.** Its only value is
-`AMAZON_BUSINESS`, it exists only on US/CA/MX/UK/DE/FR/IT/ES/IN/JP, and when you set it you
-must omit `siteAmazonBusinessAdjustment`, **every `audience*` field**, and
-`offAmazonBudgetControlStrategy`. Amazon rejects those combinations and the downstream would
-drop them silently. Note the tool does **not** fill in the usual
-`offAmazonBudgetControlStrategy` default when `siteRestrictions` is set, precisely so the
-request matches what actually takes effect.
+**6. On `create_sp_sb_campaign`, `siteRestrictions` makes several other fields illegal.** It works
+on both SP and SB and its only value is `AMAZON_BUSINESS` (omit it for the default Amazon site;
+never send `AMAZON`). It exists on US/CA/MX/UK/DE/FR/IT/ES/IN/JP/AU for both SP and SB, and the site cannot be
+changed after creation. On SP, when you set it, omit **every `audience*`
+field**, a non-zero `siteAmazonBusinessAdjustment` (0 is accepted) and
+`offAmazonBudgetControlStrategy`: the downstream would drop them silently. On SB it can be
+combined with `audience*` fields; `siteAmazonBusinessAdjustment` does not exist on SB. Note the tool does **not**
+fill in the usual `offAmazonBudgetControlStrategy` default when `siteRestrictions` is set on SP,
+precisely so the request matches what actually takes effect.
 
 **7. On JP profiles every bid and budget must be a whole number.** No decimals anywhere.
 
@@ -292,9 +303,9 @@ Sending the internal id fails with `portfolioId must be an Amazon portfolio ID b
 profile ...`, which is a good error but an easy one to earn: the two fields differ only by
 prefix. A portfolio belonging to another shop is rejected the same way.
 
-**Convert the type as you copy it.** `amazonPortfolioId` comes back from
-`get_entity_metadata` as a **string**; this request field is a **number**. Parse the digits
-and send `"portfolioId": 123456789012345`, not `"123456789012345"`.
+**Copy it as a string.** `amazonPortfolioId` comes back from `get_entity_metadata` as a
+**string**, and this request field is a **string** too: send `"portfolioId": "123456789012345"`,
+not `123456789012345`. A JSON number is rejected (IDs above 2^53 are rounded by some clients when sent as JSON numbers).
 
 ## Adding words from a keyword list (从词库添加)
 
@@ -359,7 +370,7 @@ tool's reference file before building or recovering the request.
 
 ```
 1. get_user_authorized_context           -> profileId (one per call)
-2. get_entity_metadata(entity='asin')    -> ASINs, and SKUs on a Seller profile
+2. get_entity_metadata(entity='asin')    -> ASINs, SKUs on a Seller profile; drop INELIGIBLE / not-in-shop rows
 3. (optional) suggestion entities        -> keywords / targets / bids / audiences
 4. Route the request by what is being created and the ad type:
    new SP/SB campaign -> `create_sp_sb_campaign`; new SD campaign -> `create_sd_campaign`;
