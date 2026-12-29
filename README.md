@@ -2,7 +2,7 @@
 
 把 SparkX AI 的广告能力接进你自己的 AI Agent（WorkBuddy、Claude、ChatGPT 等），数据从此融入你的工作流——大白话查数据、做分析、算真账，还能和你自己的成本、利润、目标放在一起算。完成授权后，无需反复登录平台、导出表格或在系统之间来回切换。
 
-SparkX AI MCP 支持数据查询、AI 托管组管理、SP/SB/SD Campaign 与广告组创建、广告组合创建、词库与标签管理，以及 Amazon Sponsored Ads 广告实体编辑。可创建包含广告组、推广商品、投放与广告位设置的 SP、SB 或 SD Campaign，也可在已有任意类型的 Campaign 下新建广告组，并可创建广告组合；可修改 Campaign 预算、状态和 SP 竞价策略，调整广告组合归属、组合预算与起止日期、广告组状态，并管理关键词与 Target 的状态和竞价，以及推广商品和否定投放。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
+SparkX AI MCP 支持数据查询、AI 托管组管理、SP/SB/SD Campaign 与广告组创建、广告组合创建、词库、标签与产品线管理，以及 Amazon Sponsored Ads 广告实体编辑。可创建包含广告组、推广商品、投放与广告位设置的 SP、SB 或 SD Campaign，也可在已有任意类型的 Campaign 下新建广告组，并可创建广告组合；可修改 Campaign 预算、状态和 SP 竞价策略，调整广告组合归属、组合预算与起止日期、广告组状态，并管理关键词与 Target 的状态和竞价，以及推广商品和否定投放。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
 
 SparkX AI MCP 还可以**只读查询 Amazon DSP**：广告主、订单、line item、创意、受众、商品、供应来源、广告位和 Deal 的当前配置、指定日期范围的效果数据和变更记录。DSP 权限与 Sponsored Ads 分开，每个 DSP 工具各有一个权限。
 
@@ -95,12 +95,13 @@ MCP 的 Tool 决定 AI"能拿到什么数据"，Skill 决定 AI"把数据用得�
 | Amazon SA广告编辑工具 | [sparkx-edit-ads](skills/sparkx-edit-ads/) | `batch_update_ads` | 编辑线上 Campaign 设置、关键词和 Target 竞价/状态、推广商品及否定投放；受保护操作需要明确的两阶段确认 |
 | Amazon SA广告活动创建 | [sparkx-create-campaign](skills/sparkx-create-campaign/) | `create_sp_sb_campaign` / `create_sd_campaign` / `create_sp_ad_group` / `create_sb_ad_group` / `create_sd_ad_group` / `create_portfolio` | 创建 SP、SB 或 SD Campaign，包括广告组、推广商品、自动/关键词/商品投放、否定投放、广告位和可选 AMC 受众设置；向已有任意类型 Campaign 新增广告组；创建广告组合 |
 
-**可选工具 Skills（3 个）**——额外的 MCP 工具，各自有独立权限，按账号已开通的加装：
+**可选工具 Skills（4 个）**——额外的 MCP 工具，各自有独立权限，按账号已开通的加装：
 
 | SparkX AI Skill Hub 官方名称 | GitHub Skill 标识 | 对应 MCP Tool | 用途 |
 |-----------------------------|-------------------|--------------|------|
 | Amazon SA词库管理 | [sparkx-manage-keyword-list](skills/sparkx-manage-keyword-list/) | `get_keyword_list` / `create_keyword_list` / `update_keyword_list` / `delete_keyword_list` | 词库的增删改查，Campaign、广告组和托管组按 id 引用 |
 | Amazon SA 标签管理 | [sparkx-manage-sa-labels](skills/sparkx-manage-sa-labels/) | `query_labels` / `query_label_resources` / `save_labels` / `delete_labels` / `manage_label_resources` | 管理活动 / 关键词 / ASIN 的标签：搜索与查看，创建手动 / 规则 / 自动标签，编辑、移动、删除，以及挂载或解除关联。需要 `amazon_sa_label:write` 权限 |
+| Amazon SA 产品线管理 | [sparkx-manage-product-lines](skills/sparkx-manage-product-lines/) | `query_product_lines` / `save_product_lines` / `delete_product_lines` / `manage_product_line_asins` | 管理产品线（产品线管理页的两级树）：列出产品线及其子级、ASIN 数量、创建人和更新人；查看产品线下的 ASIN；按 ASIN 反查所属产品线；新建、重命名、改店铺、调整父级；删除；添加、移除、替换、清空产品线下的 ASIN。写操作立即生效、不可撤销。需要 `amazon_sa_label:write` 权限 |
 | 市场与同行数据查询 | [sparkx-query-market-data](skills/sparkx-query-market-data/) | `get_market_search_perf` / `get_aba_search_term_rank` / `get_peer_benchmark` | 按工具分别授权：市场搜索表现需 `sqp:read`，ABA 排名需 `amazon_sa_performance_data:read`，品牌同行基准需 `benchmark:read`。缺一项不影响已获授权的其他查询 |
 
 **可选（12 个）**——进阶分析与运营场景，装完必装 Skills 后按需添加：

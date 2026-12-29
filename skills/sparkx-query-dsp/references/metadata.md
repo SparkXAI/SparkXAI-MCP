@@ -66,6 +66,11 @@ delivering. Check the one you mean against the filter key you used.
 200 - the way to look up several objects by the ids a user gives. An object that has no Amazon id
 never matches them. `dbCampaignIds` / `dbAdGroupIds` take the local ids.
 
+`audienceSegment.audienceIds` takes audience **catalog** ids only. The `audienceId` that
+`get_dsp_perf` returns can be a raw report segment id when the catalog has no match, and looking
+such an id up returns no rows - that is not an error, so do not retry or look the ids up in bulk.
+The audience name is already on the `get_dsp_perf` row as `audienceName`; read it there.
+
 `likeKeyword` is a fuzzy search; `inKeyword` is **one complete word**, never a list, and the two are
 mutually exclusive. `creativeIds` takes complete numeric Amazon creative ids, de-duplicated, at most
 50, and cannot be combined with either keyword. Country codes are two upper-case letters and `UK` is

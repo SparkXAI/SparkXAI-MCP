@@ -21,7 +21,7 @@
     },
     {
       "name": "sparkx-query-entity-metadata",
-      "version": "1.5.1",
+      "version": "1.5.2",
       "toolFamily": "sa",
       "required": true,
       "mcp_tools": [
@@ -407,7 +407,7 @@
     },
     {
       "name": "sparkx-manage-sa-labels",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "toolFamily": "sa",
       "required": false,
       "mcp_tools": [
@@ -424,8 +424,18 @@
       "description": "Manage Amazon SA labels: browse or search labels, find one by name, read permissions, rules and schedule, create manual / rule / automatic labels, rename, change shops, visibility or owner, move children, and add, remove or replace campaign, keyword and ASIN associations. Not a keyword list, and labels are not a performance dimension."
     },
     {
-      "name": "sparkx-query-dsp",
+      "name": "sparkx-manage-product-lines",
       "version": "1.0.1",
+      "toolFamily": "sa",
+      "required": false,
+      "mcp_tools": ["query_product_lines", "save_product_lines", "delete_product_lines", "manage_product_line_asins"],
+      "scopes": ["amazon_sa_label:write"],
+      "path": "sparkx-manage-product-lines",
+      "description": "Read, create, edit and delete Amazon SA product lines (the two-level tree on the Product Lines page): list them with children, ASIN counts, creator and updater; page the children of one line; list the ASINs of a line; look up which product lines hold given ASINs; create a top-level or child line, rename, change shops, move a child; delete lines; add, remove, replace or clear the ASINs of a line. Writes run at once and cannot be undone. Not a label, and performance by product line is read with get_ads_perf."
+    },
+    {
+      "name": "sparkx-query-dsp",
+      "version": "1.0.3",
       "toolFamily": "dsp",
       "required": true,
       "mcp_tools": [

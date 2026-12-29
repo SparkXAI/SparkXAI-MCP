@@ -307,10 +307,11 @@ Skills 在本仓库 [`skills/`](../skills/) 目录，分两类：
 - `sparkx-edit-ads` — 编辑支持的线上 Campaign、关键词、Target、推广商品和否定投放设置
 - `sparkx-create-campaign` — 创建 SP、SB 或 SD Campaign，包括广告组、推广商品、投放、否定投放、广告位和可选 AMC 受众设置；向已有任意类型 Campaign 新增广告组；创建广告组合
 
-**可选工具 Skills（3 个）**——额外的 MCP 工具，各自有独立权限，按账号已开通的加装：
+**可选工具 Skills（4 个）**——额外的 MCP 工具，各自有独立权限，按账号已开通的加装：
 
 - `sparkx-manage-keyword-list` — 词库的增删改查，Campaign、广告组和托管组按 id 引用（`amazon_sa_keywords_list:write`）
 - `sparkx-manage-sa-labels` — 活动 / 关键词 / ASIN 的标签：搜索查看、创建、编辑、移动、删除、挂载与解除关联（`amazon_sa_label:write`）
+- `sparkx-manage-product-lines` — 产品线（产品线管理页的两级树）：列出、按 ASIN 反查、新建、重命名、调整父级、删除，以及添加、移除、替换、清空产品线下的 ASIN；写操作立即生效、不可撤销（`amazon_sa_label:write`）
 - `sparkx-query-market-data` — 按工具分别授权：市场搜索表现需 `sqp:read`，ABA 排名需 `amazon_sa_performance_data:read`，品牌同行基准需 `benchmark:read`。缺一项不影响已获授权的其他查询。
 
 **可选（12 个）**——进阶分析与运营场景，装完必装的再按需添加（位于 [`skills/`](../skills/)）：
@@ -380,7 +381,7 @@ Skills 在本仓库 [`skills/`](../skills/) 目录，分两类：
 取决于你的 SparkX 账号权限及本次 OAuth 或 MCP Token 的授权范围，最终可见范围不会超过账号本身的权限。
 
 **Q：这一版支持哪些写操作？**
-支持创建、编辑和删除 AI 托管组，创建 SP、SB 或 SD Campaign 及广告组合，管理词库与标签，以及修改 Campaign 预算、状态、SP 竞价策略、广告位加价和 AMC 受众加价；也支持管理关键词和 Target 的状态与竞价、推广商品及支持的否定投放。写操作会直接修改线上配置并生效，执行前必须核对 Profile 和对象，在要求确认的操作中确认具体变更，并在执行后回查。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
+支持创建、编辑和删除 AI 托管组，创建 SP、SB 或 SD Campaign 及广告组合，管理词库、标签与产品线，以及修改 Campaign 预算、状态、SP 竞价策略、广告位加价和 AMC 受众加价；也支持管理关键词和 Target 的状态与竞价、推广商品及支持的否定投放。写操作会直接修改线上配置并生效，执行前必须核对 Profile 和对象，在要求确认的操作中确认具体变更，并在执行后回查。暂不支持使用独立删除操作，但支持通过状态更新归档 Campaign。
 
 **Q：托管组管理有哪些暂不支持的设置？**
 创建或编辑 SP/SB 托管组时，可以按 ID 引用已有词库，用于品牌词、竞品词、定向收割排除和否定定向排除；两项排除的名单类型只读。

@@ -6,7 +6,7 @@ description: >-
   range, and who changed what. One advertiser per call. DSP orders and line items are not
   Sponsored Ads campaigns and ad groups, and DSP reads need their own permission.
 metadata:
-  version: 1.0.1
+  version: 1.0.3
 ---
 
 # Query Amazon DSP

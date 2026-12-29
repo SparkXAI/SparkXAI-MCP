@@ -2,6 +2,19 @@
 
 本文件记录 SparkX AI MCP Skills 与配套文档的版本变化。
 
+## [Unreleased]
+
+### 新增
+
+- **产品线：新 Skill `sparkx-manage-product-lines` `1.0.1`** —— 对应四个产品线工具 `query_product_lines`、`save_product_lines`、`delete_product_lines`、`manage_product_line_asins`（权限 `amazon_sa_label:write`，与标签相同）。读：列出产品线及其子级、ASIN 数量、创建人和更新人；分页查看某条产品线的子级；查看产品线下的 ASIN；按 ASIN 反查所属产品线。写：新建一级或子级产品线、重命名、改店铺、调整父级；删除；添加、移除、替换、清空产品线下的 ASIN。写操作立即生效、不可撤销。`remove` 遵守 ASIN 权限：没有权限的 ASIN 绑定会保留，并计入 `noPermissionRelationCount`。
+
+### 变更
+
+- **工具可用性判断（全部 Sponsored Ads Skill）**：公共规则不再因为看不到 `get_ads_perf` 就停下。每个工具有各自的权限，Skill 只检查当前任务需要的那个工具。`get_user_authorized_context` 不需要任何权限，用它区分两种情况：它在，说明连接器正常——`capabilities` 里没有的工具会点名说明，Skill 用现有工具继续，不要求重连；它也不在，说明连接器没连上，Skill 停下并请用户重新连接。各 Skill 版本号不变。
+- **`sparkx-query-entity-metadata` `1.5.1` -> `1.5.2`**：说明产品线问题的去向。指定店铺内某个 ASIN 所属的产品线在这里读（`entity: asin`，`productLines`）；跨店铺反查、产品线树、产品线下的 ASIN 以及所有修改，交给 `sparkx-manage-product-lines`。
+- **`sparkx-manage-sa-labels` `1.0.2` -> `1.0.3`**：说明标签不是产品线，并指向 `sparkx-manage-product-lines`。
+- **`sparkx-query-dsp` `1.0.1` -> `1.0.3`**：`get_dsp_perf` 的受众行带 `audienceName`，名称直接从行里读。受众目录里没有匹配时，`audienceId` 可能是报表原始 segment id，用它反查不会返回行，这不是错误。受众行之间可能重叠，指标不能相加成合计。
+
 ## [1.5.0] - 2026-12-17
 
 ### 新增

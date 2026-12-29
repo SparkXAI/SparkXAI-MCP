@@ -8,14 +8,14 @@ Skill。族在 [`manifest.json`](manifest.json) 的 `toolFamily` 字段。
 ## Sponsored Ads（`sa`）
 
 - **必装（8 个）**：基础查询、托管组管理与广告编辑能力；使用 Sponsored Ads 工具时请务必安装。
-- **可选（15 个）**：2 个专项工具 Skill，以及报告、商品诊断、搜索词、市场数据和大促等分析 Skill，按需安装。
+- **可选（16 个）**：3 个专项工具 Skill，以及报告、商品诊断、搜索词、市场数据和大促等分析 Skill，按需安装。
 
 ### 必装 Skills
 
 | Skill | 版本 | 对应 MCP Tool | 所需 Scope | 用途 |
 |-------|------|--------------|-----------|------|
 | [sparkx-query-ads-performance](sparkx-query-ads-performance/) | 1.5.1 | `get_ads_perf`, `get_ads_report` | `amazon_sa_performance_data:read` | 查询广告效果指标：花费、ACOS、ROAS、趋势、排名、同环比，小时级（AMS）与关键词×广告位，以及 Vendor ASIN 指标口径（shipped/ordered、distributorView/sellingProgram） |
-| [sparkx-query-entity-metadata](sparkx-query-entity-metadata/) | 1.5.1 | `get_entity_metadata` | `amazon_sa_ads_configuration:read` | 查询实体配置与投放状态、广告活动预算使用率（剩余预算 / 预算状态 / 超预算时长）、SB 与 SD 创建类实体、品类和品牌定向 ID，以及托管组排期、Campaign 已启用规则类型与托管组规则模式配置 |
+| [sparkx-query-entity-metadata](sparkx-query-entity-metadata/) | 1.5.2 | `get_entity_metadata` | `amazon_sa_ads_configuration:read` | 查询实体配置与投放状态、广告活动预算使用率（剩余预算 / 预算状态 / 超预算时长）、SB 与 SD 创建类实体、品类和品牌定向 ID，以及托管组排期、Campaign 已启用规则类型与托管组规则模式配置 |
 | [sparkx-query-operation-log](sparkx-query-operation-log/) | 1.4.1 | `get_operation_log` | `amazon_sa_ads_logs:read` | 查询操作日志：人工与 AI 的调价、调预算、启停记录（含时间戳时区规则） |
 | [sparkx-create-ai-group](sparkx-create-ai-group/) | 1.3.1 | `create_sd_ai_managed_group` / `save_sp_sb_ai_managed_group` / `save_sp_sb_ai_group_schedule` / `get_ai_group_template` / `get_sp_sb_ai_personality_recommendation` | `amazon_sa_managed_group:write` | 创建 SP、SB 或 SD AI 托管组，可按投放用途推荐并套用平台模板，并可继续设置 SP/SB 排期 |
 | [sparkx-edit-ai-group](sparkx-edit-ai-group/) | 1.3.1 | `edit_sd_ai_managed_group` / `save_sp_sb_ai_managed_group` / `save_sp_sb_ai_group_schedule` / `get_ai_group_template` / `get_sp_sb_ai_personality_recommendation` | `amazon_sa_managed_group:write` | 编辑单个或批量 AI 托管组，可按投放用途推荐并套用模板，维护 SP/SB 排期 |
@@ -28,7 +28,8 @@ Skill。族在 [`manifest.json`](manifest.json) 的 `toolFamily` 字段。
 | Skill | 版本 | 对应 MCP Tool | 所需 Scope | 用途 |
 |-------|------|---------------|------------|------|
 | [sparkx-manage-keyword-list](sparkx-manage-keyword-list/) | 1.0.3 | `get_keyword_list` / `create_keyword_list` / `update_keyword_list` / `delete_keyword_list` | `amazon_sa_keywords_list:write` | 管理词库：搜索、创建、编辑、共享和删除；活动、广告组、托管组按 ID 引用 |
-| [sparkx-manage-sa-labels](sparkx-manage-sa-labels/) | 1.0.2 | `query_labels` / `query_label_resources` / `save_labels` / `delete_labels` / `manage_label_resources` | `amazon_sa_label:write` | 管理活动 / 关键词 / ASIN 的标签：搜索与查看，创建手动 / 规则 / 自动标签，编辑、移动、删除，以及挂载或解除关联 |
+| [sparkx-manage-sa-labels](sparkx-manage-sa-labels/) | 1.0.3 | `query_labels` / `query_label_resources` / `save_labels` / `delete_labels` / `manage_label_resources` | `amazon_sa_label:write` | 管理活动 / 关键词 / ASIN 的标签：搜索与查看，创建手动 / 规则 / 自动标签，编辑、移动、删除，以及挂载或解除关联 |
+| [sparkx-manage-product-lines](sparkx-manage-product-lines/) | 1.0.1 | `query_product_lines` / `save_product_lines` / `delete_product_lines` / `manage_product_line_asins` | `amazon_sa_label:write` | 管理产品线（产品线管理页的两级树）：列出产品线及其子级、ASIN 数量、创建人和更新人；查看产品线下的 ASIN；按 ASIN 反查所属产品线；新建、重命名、改店铺、调整父级；删除；添加、移除、替换、清空产品线下的 ASIN。写操作立即生效、不可撤销 |
 | [sparkx-query-market-data](sparkx-query-market-data/) | 1.1.1 | `get_market_search_perf` / `get_aba_search_term_rank` / `get_peer_benchmark` | `sqp:read`（SQP / ABA）+ `benchmark:read`（同行基准），各自还有对应的菜单权限；`get_aba_search_term_rank` 只需 `amazon_sa_performance_data:read` | 查询 SQP / ABA 周数据；没有 SQP 权限或 Vendor 店铺时按指定搜索词查 ABA 排名和点击最多的三个 ASIN；品牌同行周、月基准；每次查询一个店铺 |
 
 ### 可选 Skills
@@ -64,7 +65,7 @@ Skill。族在 [`manifest.json`](manifest.json) 的 `toolFamily` 字段。
 
 | Skill | 版本 | 对应 MCP Tool | 所需 Scope | 用途 |
 |-------|------|---------------|-----------|------|
-| [sparkx-query-dsp](sparkx-query-dsp/) | 1.0.1 | `get_dsp_entity_metadata` / `get_dsp_perf` / `get_dsp_operation_log` | `amazon_dsp_ads_configuration:read`（配置）/ `amazon_dsp_performance_data:read`（效果）/ `amazon_dsp_ads_logs:read`（变更历史） | 读取 DSP 广告主、Order（DSP 活动）、Line Item、创意、受众、商品、供应来源、广告位和 Deal 的当前配置、指定日期区间的表现，以及变更历史。一次调用一个广告主 |
+| [sparkx-query-dsp](sparkx-query-dsp/) | 1.0.3 | `get_dsp_entity_metadata` / `get_dsp_perf` / `get_dsp_operation_log` | `amazon_dsp_ads_configuration:read`（配置）/ `amazon_dsp_performance_data:read`（效果）/ `amazon_dsp_ads_logs:read`（变更历史） | 读取 DSP 广告主、Order（DSP 活动）、Line Item、创意、受众、商品、供应来源、广告位和 Deal 的当前配置、指定日期区间的表现，以及变更历史。一次调用一个广告主 |
 
 
 ## 版本
@@ -100,6 +101,7 @@ skills/
 ├── sparkx-create-campaign/           # 必装
 ├── sparkx-manage-keyword-list/       # 可选
 ├── sparkx-manage-sa-labels/          # 可选
+├── sparkx-manage-product-lines/      # 可选
 ├── sparkx-query-market-data/         # 可选
 ├── sparkx-weekly-ads-report/         # 可选
 ├── sparkx-monthly-ads-report/        # 可选

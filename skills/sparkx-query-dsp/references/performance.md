@@ -39,6 +39,16 @@ SKILL.md. `supplySource` also takes the **Amazon** `adGroupIds` (at most 200).
 (the default); `currency=usd` merges them into one USD row. Two rows for the same object are
 not duplicates - check `currencyCode` before de-duplicating.
 
+**`audienceSegment` rows**: `audienceId` is the audience catalog ID, or the raw report segment ID when
+the catalog has no match. Every row also carries `audienceName`, the audience name for display; it is
+`null` when no name is known. Read the name from the row, never look it up by `audienceId`, and do
+not filter by it (`filters.audienceIds` takes IDs only). A raw segment ID is not in the catalog, so
+looking it up with `get_dsp_entity_metadata` (`audienceSegment`, `filters.audienceIds`) returns no
+rows, and `filters.audienceIds` on `get_dsp_perf` matches catalog IDs only. Zero rows is not an
+error: do not retry or look the IDs up in bulk; report `audienceName`, and the ID when the name is
+`null`. Audience rows can overlap, so their metrics are not additive: never add them into a total,
+and read totals from `advertiser`, `aiGroup` or `order`.
+
 **A share you compute yourself takes both parts from the same entity and scope**: pull every page
 of that entity for the scope, then divide by their total. A page or a Top N subtotal is never the
 denominator, and totals from different entities need not match. A share metric the tool returns
